@@ -66,6 +66,26 @@ Needs the Graph application permission **ChannelMessage.Read.All**: run `bash sc
 the permission and keeps the existing secret). If Microsoft answers that the API is protected, the tenant administrator
 must request access to Teams protected APIs for the app (Microsoft's "Protected APIs in Microsoft Teams" form).
 
+## Client uploads and the Excel questionnaire
+
+Each year folder in the client's Teams channel gets a **Client uploads** folder
+(`Power Tax › <year> › Client uploads`). Clients drop all their tax documents there. On every sync (the Sync button
+or the nightly scan) Claude reads each file, fills what it can on the return, checks off the matching D# request and
+moves the file to the right section folder.
+
+- **Permanent records** – driver's licenses, state IDs, passports, birth certificates, Social Security cards, voided
+  checks and bank letters go to `00 Permanent information`. Birth dates, ID number / state / issue / expiry dates
+  (Identity verification section) and the routing number, account number and account type for direct deposit are
+  filled on the return. Values typed by hand are never overwritten – a difference shows as an alert instead (without
+  the numbers). ID numbers and bank details are hidden from users without client-PII access.
+- **Excel questionnaire** – `<year> Tax Questionnaire.xlsx` is placed in `10 From your preparer` with the first
+  listing (and refreshed when new personal details arrive). It has Yes / No / N/A check boxes with an explanation
+  column, the document checklist with a status drop-down, and a Personal info sheet pre-filled with everything already
+  known. When the client uploads it back, the answers, document statuses and personal details are applied to the
+  organizer and return, and the file is filed under Other support. The Organizer page also has Download, Put in
+  client's Teams folder and Read completed… buttons.
+- **Listings list only what is still outstanding** ("<year> tax documents – still needed"), with upload instructions.
+
 ## Locking a tax year (Teams files read only)
 Locking a year in Power Tax makes the return, organizer and documents read only and stops sync, the scan and listings.
 The client's Teams files for that year are made read only with a Microsoft 365 **retention label** that marks items as a

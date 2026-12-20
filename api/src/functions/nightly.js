@@ -1,5 +1,5 @@
 // Nightly work on every client's Teams channel (after midnight, US Central) and the organizer listings:
-//  1. New files the client put anywhere in the channel's Files (the channel root, the Power Tax folder, a year folder, or
+//  1. New files the client put in "Power Tax › <year> › Client uploads" (or anywhere else in the channel's Files (the channel root, the Power Tax folder, a year folder, or
 //     a section folder) are read by Claude, moved into the right "Power Tax › <year> › <section>" folder, added to the
 //     return's documents (Power Tax then places the amounts on the return when the return is opened), and checked off
 //     against the organizer's document requests with a date stamp. "00 Permanent information" is never touched.
@@ -17,6 +17,8 @@ const store = require("../lib/store");
 const graph = require("../lib/graph");
 const usage = require("../lib/usage");
 const replies = require("../lib/replies");
+const PT_IN = "Client uploads", PT_PERM = "00 Permanent information";
+const PERM_DOC = /driver|licen[cs]e|state id|\bid card|passport|birth cert|social security card|ss card|voided|void check|bank letter|direct deposit/i;
 const { context, json, wrap, HttpError, needTerms } = require("../lib/auth");
 const enc = encodeURIComponent;
 const PERM = /^00 permanent information$/i, OUT = /^10 from your preparer$/i;
@@ -44,7 +46,7 @@ async function classify(r, it, sections, requests, read) {
   const { callClaude } = require("./ai");
   const prompt = `A client of a CPA firm put this file in their Teams channel for their ${r.year} ${r.form} tax return. File name: "${it.name}".
 ${read.text ? "File text:\n" + read.text + "\n" : read.note ? "(The file's content couldn't be read: " + read.note + ". Decide from the name.)\n" : "The file is attached.\n"}
-Choose the folder it belongs in, from exactly this list:
+Choose the folder it belongs in, from exactly this list${sections.includes(PT_PERM) ? ` (use "${PT_PERM}" for identity and banking records: driver's license, state ID, passport, birth certificate, Social Security card, voided check, bank letter with routing and account numbers)` : ""}:
 ${sections.map((s, i) => `${i + 1}. ${s}`).join("\n")}
 Then say which of the client's outstanding document requests (if any) it satisfies:
 ${requests.length ? requests.map(([i, t]) => `#${i}: ${t}`).join("\n") : "(none outstanding)"}
@@ -53,6 +55,26 @@ Return JSON only: {"folder": <number from the folder list>, "docType": "short ty
   const t = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
   const m = t.match(/\{[\s\S]*\}/); if (!m) throw new Error("Claude didn't return a classification.");
   return JSON.parse(m[0]);
+}
+// identity and bank records: birth dates and ID details from licenses / IDs, routing and account numbers from checks
+async function readPersonal(r, it, read) {
+  const { callClaude } = require("./ai"); const dd = r.data || {};
+  const prompt = `This file is from a CPA firm's client for their ${r.year} ${r.form} tax return: "${it.name}". It is an identity or banking record (driver's license, state ID, passport, birth certificate, voided check, or bank letter).
+Taxpayer: ${[dd.tp_first, dd.tp_last].filter(Boolean).join(" ") || "unknown"}. Spouse: ${[dd.sp_first, dd.sp_last].filter(Boolean).join(" ") || "none"}.
+${read.text ? "File text:\n" + read.text + "\n" : read.note ? "(The content couldn't be read: " + read.note + ")\n" : "The file is attached.\n"}
+Read only what is printed on it. Decide whose it is (taxpayer or spouse) from the name. For a check or bank letter, the routing number is the 9 digits between the ⑆ symbols at the bottom left, the account number follows it (not the check number).
+Return JSON only, leaving out anything not shown: {"docType":"driver's license|state ID|passport|birth certificate|voided check|bank letter|other","person":"taxpayer"|"spouse"|"",
+"dob":"YYYY-MM-DD","idNumber":"","idState":"two-letter state","idIssue":"YYYY-MM-DD","idExpires":"YYYY-MM-DD","routing":"9 digits","account":"digits","accountType":"checking"|"savings"|""}`;
+  const msg = await callClaude({ prompt, images: read.images, pdfs: read.pdfs }, 3 * 60000);
+  const t = msg.content.filter((b) => b.type === "text").map((b) => b.text).join(""); const m = t.match(/\{[\s\S]*\}/); if (!m) return { docType: "", info: {} };
+  const j = JSON.parse(m[0]); const p = j.person === "spouse" ? "sp" : "tp"; const info = {};
+  const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? v : "");
+  if (date(j.dob)) info[p + "_dob"] = j.dob;
+  if (j.idNumber && /license|state id|passport/i.test(j.docType || "")) { info[p + "_dl_num"] = String(j.idNumber).trim(); if (/^[A-Z]{2}$/.test(j.idState || "")) info[p + "_dl_state"] = j.idState;
+    if (date(j.idIssue)) info[p + "_dl_issue"] = j.idIssue; if (date(j.idExpires)) info[p + "_dl_exp"] = j.idExpires; }
+  const rt = String(j.routing || "").replace(/\D/g, ""), ac = String(j.account || "").replace(/\D/g, "");
+  if (/^\d{9}$/.test(rt) && ac.length >= 4) { info.dd_routing = rt; info.dd_account = ac; if (/^(checking|savings)$/.test(j.accountType || "")) info.dd_type = j.accountType; else if (/check/i.test(j.docType || "")) info.dd_type = "checking"; }
+  return { docType: j.docType || "", info };
 }
 // keyword fallback when AI isn't available
 function guessSection(sections, name) {
@@ -75,6 +97,14 @@ async function scanClient(c, rets, firm, log, hints = {}) {
   if (chanId) for (const it of await kids(d, chanId).catch(() => [])) if (it.file) loose.push({ it, r: open[0] });
   for (const it of await kids(d, pt.root.itemId).catch(() => [])) if (it.file) loose.push({ it, r: open[0] });
   for (const r of open) { const yr = pt.years[String(r.year)]; for (const it of await kids(d, yr.itemId).catch(() => [])) if (it.file) loose.push({ it, r }); }
+  // each open year's "Client uploads" folder (created here if the year was set up before it existed)
+  let saveClient = false;
+  for (const r of open) { const yr = pt.years[String(r.year)];
+    if (!yr.inbox?.itemId) { try { const ex = (await kids(d, yr.itemId)).find((x) => x.folder && x.name.toLowerCase() === PT_IN.toLowerCase())
+        || await graph.call(`/drives/${enc(d)}/items/${enc(yr.itemId)}/children`, { method: "POST", body: { name: PT_IN, folder: {}, "@microsoft.graph.conflictBehavior": "fail" } });
+      yr.inbox = { itemId: ex.id, uri: uri(d, ex.id), webUrl: ex.webUrl || "", name: PT_IN }; saveClient = true; } catch (e) { log.push(`${c.name} ${r.year}: couldn't create ${PT_IN} (${e.message})`); continue; } }
+    for (const it of await kids(d, yr.inbox.itemId).catch(() => [])) if (it.file) loose.push({ it, r }); }
+  if (saveClient) { const { id, ...data } = c; await store.put("clients", id, { ...data, id }); }
   // files already in section folders that Power Tax hasn't seen
   const placed = [];
   for (const r of open) { const yr = pt.years[String(r.year)];
@@ -86,15 +116,30 @@ async function scanClient(c, rets, firm, log, hints = {}) {
     const { it, r } = job; const yr = pt.years[String(r.year)]; const sections = Object.keys(yr.secs || {}); if (!sections.length) continue;
     const list = r.organizer?.list || []; const items = r.organizer?.items || {};
     const requests = list.map((t, i) => [i, t]).filter(([i]) => !["received", "na"].includes(items[i]?.s));
+    // the taxpayer's completed Excel questionnaire
+    if (job.move && /\.xlsx$/i.test(it.name) && (it.size || 0) < MAX_READ) {
+      let q = null; try { const res = await graph.call(`/drives/${enc(d)}/items/${enc(it.id)}/content`, { raw: true }); q = await require("./questionnaire").readBuffer(Buffer.from(await res.arrayBuffer())); } catch {}
+      if (q) { const qr = open.find((x) => x.id === q.returnId) || open.find((x) => x.year === q.year) || r; const qyr = pt.years[String(qr.year)]; const qsecs = Object.keys(qyr.secs || {}); const last = qsecs[qsecs.length - 1];
+        const done = replies.apply(qr, q, "Client (questionnaire)", [], stamp()); const inf = replies.applyInfo(qr, q.info, "The questionnaire");
+        try { await graph.call(`/drives/${enc(d)}/items/${enc(it.id)}?@microsoft.graph.conflictBehavior=rename`, { method: "PATCH", body: { parentReference: { id: qyr.secs[last].itemId } } }); } catch (e) { log.push(`${c.name}: couldn't move ${it.name} (${e.message})`); }
+        qr.docs = [...(qr.docs || []), { id: "d" + stamp().toString(36) + Math.random().toString(36).slice(2, 6), name: it.name, size: it.size || 0, remoteUri: uri(d, it.id), remoteWebUrl: it.webUrl || "", source: "teams", ptSection: last, addedAt: stamp(), scannedAt: stamp(), questionnaire: true, ai: { docType: "Tax questionnaire", summary: `${done.length} organizer items, ${inf.filled.length} personal details`, at: stamp() } }];
+        const rx = (qr.organizer.replies || []).slice(-49); rx.push({ at: stamp(), who: "Client (questionnaire)", text: `Excel questionnaire: ${it.name}`, files: [it.name], done: [...done, ...(inf.filled.length ? [`filled ${inf.filled.join(", ")}`] : [])] }); qr.organizer.replies = rx;
+        known.add(uri(d, it.id)); changed.add(qr); log.push(`${c.name} ${qr.year}: questionnaire ${it.name} read – ${done.length} organizer items${inf.filled.length ? `, ${inf.filled.length} personal details` : ""}${inf.diff.length ? `, ${inf.diff.length} to check` : ""} → ${last}`); continue; }
+    }
     let cls = { folder: null, docType: "", summary: "", request: null };
-    if (ai) { try { cls = await classify(r, it, sections, requests, await contentOf(d, it)); } catch (e) { log.push(`${c.name}: couldn't read ${it.name} (${e.message})`); } }
-    let sec = job.sec || sections[(Number(cls.folder) || 0) - 1] || guessSection(sections, it.name);
+    const options = job.move && pt.perm?.itemId ? [...sections, PT_PERM] : sections; // identity and bank records go to Permanent information
+    if (ai) { try { cls = await classify(r, it, options, requests, await contentOf(d, it)); } catch (e) { log.push(`${c.name}: couldn't read ${it.name} (${e.message})`); } }
+    let sec = job.sec || options[(Number(cls.folder) || 0) - 1] || (job.move && pt.perm?.itemId && PERM_DOC.test(`${it.name} ${cls.docType || ""}`) ? PT_PERM : guessSection(sections, it.name));
     if (job.move) {
-      try { await graph.call(`/drives/${enc(d)}/items/${enc(it.id)}?@microsoft.graph.conflictBehavior=rename`, { method: "PATCH", body: { parentReference: { id: yr.secs[sec].itemId } } }); }
+      try { await graph.call(`/drives/${enc(d)}/items/${enc(it.id)}?@microsoft.graph.conflictBehavior=rename`, { method: "PATCH", body: { parentReference: { id: sec === PT_PERM ? pt.perm.itemId : yr.secs[sec].itemId } } }); }
       catch (e) { log.push(`${c.name}: couldn't move ${it.name} (${e.message})`); continue; }
     }
+    let personal = null;
+    if (sec === PT_PERM && ai) { try { personal = await readPersonal(r, it, await contentOf(d, it)); const inf = replies.applyInfo(r, personal.info, it.name);
+        personal.filled = inf.filled; if (inf.filled.length) { r.organizer = { ...(r.organizer || {}), infoChanged: stamp() }; log.push(`${c.name} ${r.year}: from ${it.name} – ${inf.filled.join(", ")}${inf.diff.length ? ` (${inf.diff.length} to check)` : ""}`); } }
+      catch (e) { log.push(`${c.name}: couldn't read ${it.name} (${e.message})`); } }
     const doc = { id: "d" + stamp().toString(36) + Math.random().toString(36).slice(2, 6), name: it.name, size: it.size || 0, remoteUri: uri(d, it.id), remoteWebUrl: it.webUrl || "", source: "teams", ptSection: sec,
-      addedAt: stamp(), pendingAI: true, scannedAt: stamp(), ...(cls.docType ? { ai: { docType: cls.docType, summary: cls.summary || "", taxYear: cls.taxYear || null, at: stamp() } } : {}) };
+      addedAt: stamp(), pendingAI: !personal, scannedAt: stamp(), ...(personal ? { ai: { docType: personal.docType || cls.docType || "ID / bank record", summary: personal.filled?.length ? "Filled: " + personal.filled.join(", ") : "", at: stamp() } } : cls.docType ? { ai: { docType: cls.docType, summary: cls.summary || "", taxYear: cls.taxYear || null, at: stamp() } } : {}) };
     r.docs = [...(r.docs || []), doc]; known.add(doc.remoteUri);
     const ri = h && h.retId === r.id && h.item !== null ? h.item : cls.request === null || cls.request === undefined ? -1 : Number(cls.request);
     const fromReply = items[ri]?.src === "teams" && items[ri]?.s === "received" && !items[ri]?.docId; // checked off by the client's reply: link the file
@@ -103,30 +148,30 @@ async function scanClient(c, rets, firm, log, hints = {}) {
     }
     changed.add(r); log.push(`${c.name} ${r.year}: ${it.name} → ${sec}${doc.orgItem !== undefined ? ` (checked off “${list[doc.orgItem]}”)` : ""}`);
   }
+  for (const r of changed) if (r.organizer?.infoChanged && r.organizer?.xlsx?.itemId && !(r.docs || []).some((x) => x.questionnaire)) {
+    try { r.organizer.xlsx = await require("./questionnaire").placeInTeams(r, c, firm); delete r.organizer.infoChanged; log.push(`${c.name} ${r.year}: questionnaire updated with the new details`); } catch {} }
   for (const r of changed) { r.lastScan = stamp(); const { id, ...data } = r; await store.put("returns", id, { ...data, id }); }
 }
 
 // ---------- 2. the 4-day listing ----------
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
-function listingText(r, c, firm) {
+function listingText(r, c, firm) { // only what is still outstanding
   const o = r.organizer || {}; const list = o.list || []; const qs = o.qlist || [];
   const st = (i) => o.items?.[i]?.s;
   const need = list.map((t, i) => [t, i]).filter(([, i]) => !["received", "na"].includes(st(i)));
-  const got = list.map((t, i) => [t, o.items?.[i]]).filter(([, x]) => x?.s === "received");
-  const qdone = (m, a) => !!a && (m.type === "text" ? !!(a.d || "").trim() : !!a.a && (!(m.type === "text" || m.req === "always" || (m.req === "yes" && a.a === "Yes")) || !!(a.d || "").trim()));
-  const openQ = qs.map((m, i) => [m, i]).filter(([m, i]) => !qdone(m, o.q?.[i]));
-  const teams = (r.docs || []).filter((x) => x.source === "teams" && !x.missing).slice(-25);
+  const openQ = qs.map((m, i) => [m, i]).filter(([m, i]) => !replies.qDone(m, o.q?.[i]));
   const day = (t) => new Date(t || Date.now()).toLocaleDateString("en-US", { timeZone: "America/Chicago" });
-  const lines = [`${r.year} tax documents – updated list for ${c.name}`, `${list.length - need.length} of ${list.length} documents received · ${qs.length - openQ.length} of ${qs.length} questions answered · as of ${day()}`, ""];
-  if (need.length) { lines.push(`Still needed (${need.length}):`); need.forEach(([t, i]) => lines.push(`D${i + 1}. ${t}${o.items?.[i]?.note ? `  (${o.items[i].note})` : ""}`)); lines.push(""); } else lines.push("All requested documents are in – thank you!", "");
+  const lines = [`${r.year} tax documents – still needed from ${c.name}`, `${need.length} document${need.length === 1 ? "" : "s"} and ${openQ.length} question${openQ.length === 1 ? "" : "s"} outstanding · as of ${day()}`, ""];
+  if (need.length) { lines.push(`Documents still needed (${need.length}):`); need.forEach(([t, i]) => lines.push(`D${i + 1}. ${t}${o.items?.[i]?.note ? `  (${o.items[i].note})` : ""}`)); lines.push(""); }
   if (openQ.length) { lines.push(`Questions to answer (${openQ.length}):`); openQ.forEach(([m, i]) => { const a = o.q?.[i]; lines.push(`Q${i + 1}. ${m.q} ${m.type === "text" ? "(please explain)" : m.req === "always" ? "(Yes / No / N/A, and please explain)" : m.req === "never" ? "(Yes / No / N/A)" : "(Yes / No / N/A – explain if Yes)"}${a?.a ? `  – you said ${a.a}; please add details` : ""}`); }); lines.push(""); }
-  if (got.length) { lines.push("Received:"); got.forEach(([t, x]) => lines.push(`✓ ${t} – ${day(x.at)}`)); lines.push(""); }
-  if (teams.length) { lines.push("Files received in Teams:"); teams.forEach((x) => lines.push(`• ${x.name}${x.ptSection ? " → " + x.ptSection : ""} (${day(x.addedAt)})`)); lines.push(""); }
-  if (need.length || openQ.length) lines.push("How to answer: reply to this post. Attach documents to your reply and type the numbers, one per line, for example:",
+  if (need.length || openQ.length) lines.push(
+    `How to send them: upload your documents and your completed questionnaire to the Files tab of this channel › Power Tax › ${r.year} › ${PT_IN}.`,
+    `Your Excel questionnaire is in Power Tax › ${r.year} › 10 From your preparer › ${r.year} Tax Questionnaire.xlsx – it also asks for birth dates, driver's license or state ID, and bank details for a direct-deposit refund.`,
+    "Or reply to this post: attach documents and type the numbers, one per line, for example:",
     ...replies.examples(need.map(([, i]) => i + 1), openQ.map(([, i]) => i + 1)).map((x) => "   " + x),
-    "Your organizer is updated within the hour. You can also upload to the Files tab of this channel (Power Tax › " + r.year + ").", "");
+    "Your organizer is updated within the hour.", "");
   lines.push(firm.name || "");
-  return { subject: `${r.year} tax documents – updated list`, text: lines.join("\n"), outstanding: need.length + openQ.length };
+  return { subject: `${r.year} tax documents – still needed`, text: lines.join("\n"), outstanding: need.length + openQ.length };
 }
 async function postWorkflow(url, subject, text) {
   let host = ""; try { const u = new URL(url); if (u.protocol === "https:") host = u.hostname; } catch {}
@@ -143,6 +188,7 @@ async function listings(clients, returns, firm, log, now = Date.now()) {
     if (!c || r.locked || rm.off || !(o.list || []).length || !c.team?.workflowUrl) continue;
     const every = (Number(rm.every) || 4) * 864e5; if (rm.last && now - rm.last < every - 3600e3) continue;
     const L = listingText(r, c, firm); if (!L.outstanding) continue; // nothing left to ask for
+    if (!o.xlsx?.itemId && c.pt?.years?.[String(r.year)]?.out?.itemId) { try { o.xlsx = await require("./questionnaire").placeInTeams(r, c, firm); log.push(`${c.name} ${r.year}: questionnaire put in 10 From your preparer`); } catch (e) { log.push(`${c.name} ${r.year}: questionnaire not placed (${e.message})`); } }
     try { await postWorkflow(c.team.workflowUrl, L.subject, L.text);
       const next = { ...r, organizer: { ...o, remind: { ...rm, every: rm.every || 4, last: now, count: (rm.count || 0) + 1 } } }; const { id, ...data } = next; await store.put("returns", id, { ...data, id });
       log.push(`${c.name} ${r.year}: listing posted`); }
@@ -151,7 +197,7 @@ async function listings(clients, returns, firm, log, now = Date.now()) {
 }
 
 // ---------- 3. the client's replies in Teams ----------
-const LISTING = /(\d{4}) tax documents – updated list/;
+const LISTING = /(\d{4}) tax documents – (?:updated list|still needed)/;
 async function readReplies(c, rets, firm, log, now = Date.now()) {
   const t = c.team; if (!t?.teamId || !t?.channelId) return { hints: {}, files: 0 };
   const open = rets.filter((r) => !r.locked && (r.organizer?.list || r.organizer?.qlist || []).length).sort((a, b) => b.year - a.year);

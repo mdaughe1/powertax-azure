@@ -96,4 +96,19 @@ function examples(openD, openQ) { // arrays of 1-based numbers
   if (openQ[1]) ex.push(`Q${openQ[1]} No`);
   return ex;
 }
-module.exports = { examples, strip, codes, parse, readWithAI, apply, qDone };
+// personal information from the questionnaire (birth dates, ID, bank): filled in where blank; differences are listed for review
+const INFO_LABEL = { tp_dob: "Taxpayer date of birth", sp_dob: "Spouse date of birth", tp_dl_num: "Taxpayer ID number", sp_dl_num: "Spouse ID number", tp_dl_state: "Taxpayer ID state", sp_dl_state: "Spouse ID state",
+  tp_dl_issue: "Taxpayer ID issue date", sp_dl_issue: "Spouse ID issue date", tp_dl_exp: "Taxpayer ID expiration", sp_dl_exp: "Spouse ID expiration", phone: "Phone", email: "Email", addr: "Street address", city: "City", state: "State", zip: "ZIP",
+  dd_routing: "Direct deposit routing #", dd_account: "Direct deposit account #", dd_type: "Account type" };
+function applyInfo(r, info, src) {
+  r.data = { ...(r.data || {}) }; const filled = [], diff = []; const aiKeys = new Set(r.ai?.fields || []);
+  for (const [k, v] of Object.entries(info || {})) {
+    if (!INFO_LABEL[k] || v === "" || v == null) continue; const cur = r.data[k];
+    if (cur === undefined || cur === "" || aiKeys.has(k)) { if (cur !== v) { r.data[k] = v; aiKeys.add(k); filled.push(INFO_LABEL[k]); } }
+    else if (String(cur).trim().toLowerCase() !== String(v).trim().toLowerCase()) diff.push(`${INFO_LABEL[k]}: ${src} shows a different value than the one entered by hand – not changed.`);
+  }
+  if (filled.length) r.ai = { ...(r.ai || {}), fields: [...aiKeys], reviewed: false, at: Date.now() };
+  if (diff.length) r.aiConflicts = [...(r.aiConflicts || []), ...diff].slice(-40);
+  return { filled, diff };
+}
+module.exports = { applyInfo, examples, strip, codes, parse, readWithAI, apply, qDone };

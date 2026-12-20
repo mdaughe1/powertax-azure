@@ -13,5 +13,5 @@ const DEFAULT_ROLES = {
 };
 const LEGACY = { Administrator: "administrator", Preparer: "preparer", Reviewer: "reviewer", Seasonal: "dataentry" };
 const FINAL = ["Ready to file", "E-filed", "Mailed", "Accepted", "Paper filed"];
-const PII_KEYS = ["tp_ssn", "sp_ssn", "ein", "tin", "dd_account", "dd_routing", "q_ippin_num"];
+const PII_KEYS = ["tp_ssn", "sp_ssn", "ein", "tin", "dd_account", "dd_routing", "q_ippin_num", "tp_dl_num", "sp_dl_num"];
 module.exports = { PERMS, DEFAULT_ROLES, LEGACY, FINAL, PII_KEYS };

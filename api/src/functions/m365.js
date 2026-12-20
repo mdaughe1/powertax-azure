@@ -78,6 +78,11 @@ const TOOLS = {
     await assertAllowed(c, i.driveId, i.parentItemId);
     const it = await graph.call(`/drives/${enc(i.driveId)}/items/${enc(i.parentItemId)}/children`, { method: "POST", body: { name: String(i.name || "Folder").slice(0, 200), folder: {}, "@microsoft.graph.conflictBehavior": i.conflictBehavior === "fail" ? "fail" : "rename" } });
     return [{ id: it.id, webUrl: it.webUrl, uri: uriOf(i.driveId, it.id) }]; },
+  async sharepoint_move_item(c, i) { need(c, "teams.use");
+    await assertAllowed(c, i.driveId, i.itemId); await assertAllowed(c, i.driveId, i.destinationParentItemId);
+    const body = { parentReference: { id: i.destinationParentItemId }, ...(i.newName ? { name: String(i.newName).replace(/[\\/:*?"<>|#%]/g, "-").slice(0, 200) } : {}) };
+    const it = await graph.call(`/drives/${enc(i.driveId)}/items/${enc(i.itemId)}?@microsoft.graph.conflictBehavior=rename`, { method: "PATCH", body });
+    return [{ id: it.id, name: it.name, webUrl: it.webUrl, uri: uriOf(i.driveId, it.id) }]; },
   async teams_send_channel_message(c, i) { need(c, "teams.post");
     const cl = c.clients.find((x) => x.team?.channelId === i.channelId && (c.canSeeClient(x) || c.returns.some((r) => r.clientId === x.id && c.canSeeReturn(r))));
     if (!cl) throw new HttpError(403, "That channel isn't linked to a client you can see.");
