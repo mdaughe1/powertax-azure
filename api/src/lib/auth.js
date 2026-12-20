@@ -73,5 +73,5 @@ function restoreReturnPII(next, old) {
 }
 function needTerms(c) { if (!c.termsOk) throw new HttpError(403, "Accept the Power Tax Terms of Service first (sign in again to see them)."); }
 function json(status, body) { return { status, jsonBody: body, headers: { "Cache-Control": "no-store" } }; }
-function wrap(fn) { return async (req, ctx) => { try { return await fn(req, ctx); } catch (e) { if (e instanceof HttpError) return json(e.status, { error: e.message }); ctx.error?.(e); return json(500, { error: "Server error: " + (e.message || e) }); } }; }
+function wrap(fn) { return async (req, ctx) => { try { return await fn(req, ctx); } catch (e) { if (e instanceof HttpError) return json(e.status, { error: e.message }); if (e && Number.isInteger(e.status) && e.status >= 400 && e.status < 600) return json(e.status, { error: e.message }); ctx.error?.(e); return json(500, { error: "Server error: " + (e.message || e) }); } }; }
 module.exports = { needTerms, principalOf, context, HttpError, mask, isMasked, maskReturn, maskClient, restoreReturnPII, json, wrap };
