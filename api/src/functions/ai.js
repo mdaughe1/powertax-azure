@@ -2,7 +2,7 @@ const { app, output } = require("@azure/functions");
 const Anthropic = require("@anthropic-ai/sdk").default || require("@anthropic-ai/sdk");
 const store = require("../lib/store");
 const blobs = require("../lib/blobs");
-const { context, json, wrap, HttpError } = require("../lib/auth");
+const { context, json, wrap, HttpError, needTerms } = require("../lib/auth");
 const usage = require("../lib/usage");
 
 // AI document reading runs as a background job so one document may take up to 5 minutes:
@@ -31,6 +31,7 @@ app.http("aiLimits", { methods: ["GET"], authLevel: "anonymous", route: "ai/limi
 app.http("aiStart", { methods: ["POST"], authLevel: "anonymous", route: "ai", extraOutputs: USE_QUEUE ? [queueOut] : [], handler: wrap(async (req, ctx) => {
   const c = await context(req);
   if (!c.can("ai.use")) throw new HttpError(403, "Your role can't use AI document analysis.");
+  needTerms(c);
   if (!process.env.ANTHROPIC_API_KEY) throw new HttpError(503, "AI isn't configured. Add ANTHROPIC_API_KEY to the Function App's settings.");
   try { await usage.requireCredits(); } catch (e) { throw new HttpError(e.status || 503, e.message); } // Power Firm prepaid credits
   const body = await req.json().catch(() => ({}));

@@ -46,7 +46,7 @@ async function requireCredits() {
 async function measure() {
   const blobs = require("./blobs");
   let data = 0; for (const coll of ["clients", "returns", "preparers", "roles", "settings", "audit", "people"]) for (const r of await store.list(coll, 0)) if (!r.deleted) data += JSON.stringify(r.data || {}).length + 200;
-  let files = 0; for (const b of await blobs.list()) if (!/^(ai-jobs|irs-forms)\//.test(b.key)) files += Number(b.size) || 0;
+  let files = 0; for (const b of await blobs.list()) if (b.where !== "dropbox" && !/^(ai-jobs|irs-forms)\//.test(b.key)) files += Number(b.size) || 0; // files kept in the firm's own Dropbox aren't charged
   return { dataBytes: data, fileBytes: files };
 }
 const gb = (bytes) => Math.round((bytes / 1073741824) * 1e6) / 1e6;

@@ -1,6 +1,7 @@
 const { app } = require("@azure/functions");
 const store = require("../lib/store");
 const { context, json, wrap, HttpError, maskReturn, maskClient, restoreReturnPII } = require("../lib/auth");
+const { TERMS_VERSION } = require("../lib/terms");
 const { FINAL, DEFAULT_ROLES } = require("../lib/perms");
 
 const COLLS = new Set(["clients", "returns", "preparers", "roles", "settings", "audit", "people"]);
@@ -11,6 +12,7 @@ const deny = (msg) => { throw new HttpError(403, msg); };
 app.http("dataList", { methods: ["GET"], authLevel: "anonymous", route: "data/{coll}", handler: wrap(async (req) => {
   const coll = req.params.coll; if (!COLLS.has(coll)) throw new HttpError(404, "Unknown collection.");
   const c = await context(req); const since = Number(req.query.get("since") || 0) || 0;
+  if (!c.termsOk && (coll === "clients" || coll === "returns" || coll === "audit")) return json(200, { docs: [], now: Date.now(), termsRequired: true }); // no client data before the terms are accepted
   const now = Date.now();
   let recs = await store.list(coll, since);
   const out = [];
@@ -39,7 +41,18 @@ app.http("dataPut", { methods: ["PUT"], authLevel: "anonymous", route: "data/{co
 
   if (coll === "settings") { if (!c.can("admin.firm")) deny("Your role can't change firm settings."); }
   else if (coll === "roles") { if (!c.can("admin.roles")) deny("Your role can't change roles."); if (id === "administrator") next = { ...DEFAULT_ROLES.administrator, ...next, locked: true, perms: DEFAULT_ROLES.administrator.perms }; }
-  else if (coll === "people") { if (id !== c.principal.userId) deny("You can only update your own profile."); }
+  else if (coll === "people") {
+    if (id !== c.principal.userId) deny("You can only update your own profile.");
+    next = { ...(old || {}), ...next, id };
+    if (body?.data?.terms) { // acceptance of the Terms of Service: the server stamps who, when and from where
+      const t = body.data.terms; if (t.version !== TERMS_VERSION) deny("Those aren't the current terms. Reload the page.");
+      const name = String(t.name || "").trim().slice(0, 120); if (name.length < 3) deny("Type your full name to accept.");
+      next.terms = { version: TERMS_VERSION, name, at: Date.now(), email: c.email, ip: String(req.headers.get("x-forwarded-for") || "").split(",")[0].trim() };
+      next.termsHistory = [...(old?.termsHistory || []), next.terms].slice(-20);
+      await store.put("audit", "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { at: Date.now(), by: c.principal.userId, byName: name, action: "Accepted terms of service", detail: `version ${TERMS_VERSION} – ${c.email}` });
+    } else if (old?.terms) { next.terms = old.terms; next.termsHistory = old.termsHistory; } // can't be changed any other way
+  }
+  if (coll !== "people" && !c.termsOk) deny("Accept the Power Tax Terms of Service first.");
   else if (coll === "audit") {
     if (old) deny("Activity entries can't be changed.");
     next = { id, at: Date.now(), by: c.principal.userId, byName: c.me?.name || c.principal.userDetails || "Unknown", action: String(next.action || "").slice(0, 120), detail: String(next.detail || "").slice(0, 400) };
@@ -73,6 +86,9 @@ app.http("dataPut", { methods: ["PUT"], authLevel: "anonymous", route: "data/{co
     } else {
       if (!c.canSeeReturn(old)) deny("This return isn't shared with you.");
       restoreReturnPII(next, old);
+      // locked tax years are read only; only roles that finalize returns lock or unlock them
+      if (!!old.locked !== !!next.locked && !c.can("returns.finalize")) deny("Your role can't lock or unlock tax years.");
+      if (old.locked && next.locked) { const ch = Object.keys({ ...old, ...next }).filter((k) => !["id", "updatedAt"].includes(k) && JSON.stringify(old[k]) !== JSON.stringify(next[k])); if (ch.length) deny("This tax year is locked. Unlock it to make changes."); }
       const changed = Object.keys({ ...old, ...next }).filter((k) => !["id", "updatedAt"].includes(k) && JSON.stringify(old[k]) !== JSON.stringify(next[k]));
       const assign = ["preparerId", "reviewerId"], other = changed.filter((k) => !assign.includes(k) && k !== "status" && k !== "ai");
       if (changed.some((k) => assign.includes(k)) && !c.can("returns.assign")) deny("Your role can't assign preparers or reviewers.");

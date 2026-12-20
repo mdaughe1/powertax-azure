@@ -3,7 +3,7 @@
 //   POWERBOOKS_URL / POWERBOOKS_KEY   – set by scripts/connect-books.sh
 //   POWERAUDIT_URL / POWERAUDIT_KEY
 const { app } = require("@azure/functions");
-const { context, json, wrap, HttpError } = require("../lib/auth");
+const { context, json, wrap, HttpError, needTerms } = require("../lib/auth");
 const SOURCES = {
   powerbooks: { name: "Power Books", url: () => process.env.POWERBOOKS_URL, key: () => process.env.POWERBOOKS_KEY },
   poweraudit: { name: "Power Audit", url: () => process.env.POWERAUDIT_URL, key: () => process.env.POWERAUDIT_KEY },
@@ -25,7 +25,7 @@ app.http("booksSources", { methods: ["GET"], authLevel: "anonymous", route: "boo
   return json(200, { sources: Object.entries(SOURCES).map(([id, s]) => ({ id, name: s.name, configured: ready(s) })) });
 }) });
 app.http("booksPull", { methods: ["GET"], authLevel: "anonymous", route: "books/{src}/{what}", handler: wrap(async (req) => {
-  const c = await context(req);
+  const c = await context(req); needTerms(c);
   if (!c.can("returns.edit") && !c.can("returns.create")) throw new HttpError(403, "Your role can't import financial information.");
   const s = SOURCES[req.params.src]; if (!s) throw new HttpError(404, "Unknown source.");
   if (!ready(s)) throw new HttpError(503, `${s.name} isn't connected yet. An administrator needs to run scripts/connect-books.sh.`);

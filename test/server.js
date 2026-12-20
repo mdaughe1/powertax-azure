@@ -3,6 +3,7 @@
 //   FAKE_AI=1      Claude answers with a fixed classification / extraction
 //   FAKE_GRAPH=1   Microsoft 365: one team, one channel with a Files folder, file moves and retention labels
 //   FAKE_PORTAL=1  Power Firm portal at http://portal.test (account ACC-1, people below), records usage reports
+//   FAKE_DROPBOX=1 Dropbox app + account (files kept in memory; see /__state dropbox)
 //   FAKE workflow  posts to *.logic.azure.com are recorded
 // Sign in as a Microsoft user with the cookie pt_user=<key in USERS>, or through the fake portal (/api/portal/signin?pp_token=<email>).
 // Inspect: GET /__state (posts, usage reports, graph items).
@@ -10,7 +11,7 @@ process.env.STORE_DRIVER = "memory"; process.env.DEV_AUTH = "1";
 const http = require("http"), fs = require("fs"), path = require("path"), Module = require("module");
 const routes = [], timers = {}; global.__timers = timers;
 const fakeFunctions = { app: { http: (name, o) => routes.push({ name, ...o }), timer: (name, o) => { timers[name] = o; }, storageQueue: () => {} }, output: { storageQueue: (o) => o } };
-const state = { posts: [], usage: [], labels: {} }; global.__state = state;
+const state = { posts: [], usage: [], labels: {}, dropbox: { files: new Map() } }; global.__state = state;
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 
 // ---- fake Claude ----
@@ -29,6 +30,22 @@ const PEOPLE = { "owner@client.test": "admin", "amy@client.test": "user", "cara@
 const realFetch = global.fetch;
 global.fetch = async (url, opt = {}) => {
   const u = new URL(url); const m = opt.method || "GET";
+  if (process.env.FAKE_DROPBOX && /dropboxapi\.com$/.test(u.hostname)) {
+    const D = state.dropbox; const auth = String(opt.headers?.Authorization || "");
+    if (u.pathname === "/oauth2/token") { const b = new URLSearchParams(opt.body); if (auth !== "Basic " + Buffer.from("dbkey:dbsecret").toString("base64")) return J({ error: "invalid_client" }, 400);
+      if (b.get("grant_type") === "authorization_code") return b.get("code") === "good" ? J({ access_token: "at1", refresh_token: "rt-secret", expires_in: 14400 }) : J({ error: "invalid_grant" }, 400);
+      return b.get("refresh_token") === "rt-secret" ? J({ access_token: "at2", expires_in: 14400 }) : J({ error: "invalid_grant" }, 400); }
+    if (!/^Bearer at[12]$/.test(auth)) return J({ error_summary: "invalid_access_token/" }, 401);
+    const arg = opt.headers?.["Dropbox-API-Arg"] ? JSON.parse(opt.headers["Dropbox-API-Arg"]) : JSON.parse(opt.body || "{}");
+    const find = (p) => p.startsWith("id:") ? [...D.files.entries()].find(([, f]) => f.id === p) : D.files.has(p.toLowerCase()) ? [p.toLowerCase(), D.files.get(p.toLowerCase())] : null;
+    if (u.pathname === "/2/users/get_current_account") return J({ account_id: "dbid:1", email: "firm@dropbox.test", name: { display_name: "Firm Dropbox" } });
+    if (u.pathname === "/2/auth/token/revoke") { D.revoked = true; return J(null); }
+    if (u.pathname === "/2/files/upload") { let path = arg.path; if (arg.mode === "add" && arg.autorename) { let i = 1; while (D.files.has(path.toLowerCase())) path = arg.path.replace(/(\.[^./]*)?$/, ` (${++i})$1`); }
+      const buf = Buffer.from(await new Response(opt.body).arrayBuffer()); const id = "id:f" + (++n); D.files.set(path.toLowerCase(), { id, path, buf }); return J({ id, path_display: path, name: path.split("/").pop(), size: buf.length }); }
+    if (u.pathname === "/2/files/download") { const f = find(arg.path); if (!f) return J({ error_summary: "path/not_found/" }, 409); return new Response(f[1].buf, { status: 200, headers: { "Dropbox-API-Result": JSON.stringify({ name: f[1].path.split("/").pop() }) } }); }
+    if (u.pathname === "/2/files/delete_v2") { const f = find(arg.path); if (!f) return J({ error_summary: "path_lookup/not_found/" }, 409); D.files.delete(f[0]); return J({ metadata: { id: f[1].id } }); }
+    return J({ error_summary: "no fake route " + u.pathname }, 400);
+  }
   if (u.hostname.endsWith("logic.azure.com")) { state.posts.push(JSON.parse(opt.body)); return new Response("", { status: 202 }); }
   if (u.hostname === "portal.test") {
     if (opt.headers?.["x-app-key"] !== process.env.PORTAL_KEY) return J({ error: "Bad key" }, 401);
@@ -40,6 +57,10 @@ global.fetch = async (url, opt = {}) => {
     if (u.pathname === "/api/usage/ingest") { state.usage.push(b); return J({ ok: true }); }
     return J({ error: "no route" }, 404);
   }
+  if (u.hostname === "sales.test") { if (opt.headers?.["x-integration-key"] !== process.env.POWERSALES_KEY) return J({ error: "unauthorized" }, 401);
+    return J({ source: "Power Sales", orders: [{ id: "o1", number: "SO-1042", date: "2026-11-02", customer: "Client One LLP", amount: 1800, budgetHours: 6, lines: [{ name: "Individual return – 1040", qty: 1, price: 1800 }] }].filter((o) => (o.customer + o.number).toLowerCase().includes(String(u.searchParams.get("q") || "").toLowerCase())) }); }
+  if (u.hostname === "time.test") { if (opt.headers?.["x-integration-key"] !== process.env.POWERTIME_KEY) return J({ error: "unauthorized" }, 401);
+    const b = JSON.parse(opt.body); state.time = [...(state.time || []), b]; return J({ created: b.entries.filter((e) => !e.deleted).length, updated: 0, deleted: b.entries.filter((e) => e.deleted).length, problems: [] }); }
   if (process.env.FAKE_GRAPH && u.hostname === "login.microsoftonline.com") return J({ access_token: "fake", expires_in: 3600 });
   if (process.env.FAKE_GRAPH && u.hostname === "graph.microsoft.com") {
     const p = decodeURIComponent(u.pathname.replace(/^\/v1\.0/, "")); let r;
@@ -55,6 +76,8 @@ global.fetch = async (url, opt = {}) => {
   return realFetch(url, opt);
 };
 if (process.env.FAKE_GRAPH) Object.assign(process.env, { GRAPH_TENANT_ID: "t", GRAPH_CLIENT_ID: "c", GRAPH_CLIENT_SECRET: "s" });
+if (process.env.FAKE_DROPBOX) Object.assign(process.env, { DROPBOX_APP_KEY: "dbkey", DROPBOX_APP_SECRET: "dbsecret", SITE_URL: "http://localhost:" + (process.env.PORT || 4280) });
+if (process.env.FAKE_SALES) Object.assign(process.env, { POWERSALES_URL: "http://sales.test", POWERSALES_KEY: "p".repeat(32), POWERTIME_URL: "http://time.test", POWERTIME_KEY: "q".repeat(32) });
 if (process.env.FAKE_PORTAL) Object.assign(process.env, { PORTAL_URL: "http://portal.test", PORTAL_KEY: "k".repeat(32), PORTAL_ACCOUNT: "ACC-1", SESSION_SECRET: "s".repeat(32) });
 
 const api = path.join(__dirname, "../api/src/functions"); fs.readdirSync(api).forEach((f) => require(path.join(api, f)));
@@ -65,7 +88,7 @@ const USERS = { owner: { userId: "u-owner", userDetails: "owner@firm.com", userR
 const who = (req) => { const m = /pt_user=(\w+)/.exec(req.headers.cookie || ""); return m ? USERS[m[1]] : null; };
 http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x"); const p = who(req);
-  if (u.pathname === "/__state") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ ...state, items: [...items.values()].map((i) => ({ id: i.id, name: i.name, parent: i.parent, folder: !!i.folder })) })); }
+  if (u.pathname === "/__state") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ ...state, dropbox: { revoked: state.dropbox.revoked, files: [...state.dropbox.files.values()].map((f) => ({ id: f.id, path: f.path, size: f.buf.length })) }, items: [...items.values()].map((i) => ({ id: i.id, name: i.name, parent: i.parent, folder: !!i.folder })) })); }
   if (u.pathname === "/__addfile") { const f = global.__fake.byName(u.searchParams.get("folder")); const it = add("x" + ++n, u.searchParams.get("name"), f.id, { content: Buffer.from(u.searchParams.get("text") || "x") }); return res.end(it.id); }
   if (u.pathname === "/__timer") { const t = timers[u.searchParams.get("name")]; await t.handler({}, { log: () => {}, error: console.error }); return res.end("ok"); }
   if (u.pathname === "/.auth/me") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ clientPrincipal: p })); }

@@ -12,7 +12,7 @@ const { app } = require("@azure/functions");
 const store = require("../lib/store");
 const graph = require("../lib/graph");
 const usage = require("../lib/usage");
-const { context, json, wrap, HttpError } = require("../lib/auth");
+const { context, json, wrap, HttpError, needTerms } = require("../lib/auth");
 const enc = encodeURIComponent;
 const PERM = /^00 permanent information$/i, OUT = /^10 from your preparer$/i;
 const OFFICE = /\.(docx?|xlsx?|pptx?|rtf|odt|ods|odp)$/i, TEXT = /\.(txt|csv|tsv|json|md|xml|html?)$/i, IMG = /\.(png|jpe?g|gif|webp)$/i;
@@ -151,7 +151,7 @@ async function runNightly(trigger) {
 }
 app.timer("nightlyScan", { schedule: process.env.NIGHTLY_SCHEDULE || "0 5 6 * * *", handler: async (t, ctx) => { try { const r = await runNightly("nightly"); ctx.log?.(`nightly: ${r.log.length} entries`); } catch (e) { ctx.error?.(e); } } });
 app.http("nightlyRun", { methods: ["GET", "POST"], authLevel: "anonymous", route: "nightly", handler: wrap(async (req) => {
-  const c = await context(req); if (!c.can("admin.firm")) throw new HttpError(403, "Only administrators can run the nightly scan.");
+  const c = await context(req); needTerms(c); if (!c.can("admin.firm")) throw new HttpError(403, "Only administrators can run the nightly scan.");
   if (req.method === "POST") return json(200, await runNightly("manual"));
   return json(200, (await store.get("system", "nightly"))?.data || { log: [] });
 }) });
@@ -170,7 +170,7 @@ async function labelAll(driveId, folderId, label, lock, out) {
   }
 }
 app.http("lockYear", { methods: ["POST"], authLevel: "anonymous", route: "lock", handler: wrap(async (req) => {
-  const c = await context(req); const b = await req.json().catch(() => ({}));
+  const c = await context(req); needTerms(c); const b = await req.json().catch(() => ({}));
   const r = c.returns.find((x) => x.id === b.returnId); if (!r || !c.canSeeReturn(r)) throw new HttpError(404, "Return not found.");
   if (!c.can("returns.finalize")) throw new HttpError(403, "Your role can't lock or unlock tax years.");
   const lock = !!b.lock; const cl = c.clientById[r.clientId] || {};
