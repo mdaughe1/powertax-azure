@@ -17,6 +17,10 @@ const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: 
 // ---- fake Claude ----
 class FakeAnthropic { constructor() { this.beta = { messages: { stream: (body) => ({ abort() {}, finalMessage: async () => {
   const B = JSON.stringify(body); if (B.includes("replied in their Microsoft Teams channel")) { const text = JSON.stringify({ answers: [], docs: [{ d: 2, status: "later", note: "mortgage statement will come next week" }] }); return { id: "msg_" + Date.now(), model: body.model, stop_reason: "end_turn", usage: { input_tokens: 300, output_tokens: 40 }, content: [{ type: "text", text }] }; }
+  if (B.includes("identity or banking record")) { const chk = /check/i.test(B.match(/tax return: \\"([^\\"]+)/)?.[1] || ""); const text = JSON.stringify(chk ? { docType: "voided check", person: "taxpayer", routing: "111000025", account: "000123456789", accountType: "checking" } : { docType: "driver's license", person: "taxpayer", dob: "1980-04-15", idNumber: "12345678", idState: "TX", idIssue: "2021-05-01", idExpires: "2029-04-15" });
+    return { id: "msg_" + Date.now(), model: body.model, stop_reason: "end_turn", usage: { input_tokens: 500, output_tokens: 60 }, content: [{ type: "text", text }] }; }
+  if (B.includes("Choose the folder") && /File name: \\"[^\\"]*(licen|check)/i.test(B)) { const n = (B.match(/(\d+)\. 00 Permanent information/) || [])[1]; const text = JSON.stringify({ folder: Number(n), docType: /check/i.test(B.match(/File name: \\"([^\\"]+)/)[1]) ? "voided check" : "driver's license", summary: "ID / bank record", request: null });
+    return { id: "msg_" + Date.now(), model: body.model, stop_reason: "end_turn", usage: { input_tokens: 400, output_tokens: 40 }, content: [{ type: "text", text }] }; }
   const text = B.includes("Choose the folder") ? JSON.stringify({ folder: 1, docType: "W-2", taxYear: 2025, summary: "Wage statement", request: 0 }) : JSON.stringify({ docType: "W-2", fields: [] });
   return { id: "msg_" + Date.now(), model: body.model, stop_reason: "end_turn", usage: { input_tokens: 1200, output_tokens: 80 }, content: [{ type: "text", text }] }; } }) } }; } }
 if (process.env.FAKE_AI) process.env.ANTHROPIC_API_KEY = "fake";
@@ -91,6 +95,8 @@ const who = (req) => { const m = /pt_user=(\w+)/.exec(req.headers.cookie || "");
 http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x"); const p = who(req);
   if (u.pathname === "/__state") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ ...state, dropbox: { revoked: state.dropbox.revoked, files: [...state.dropbox.files.values()].map((f) => ({ id: f.id, path: f.path, size: f.buf.length })) }, items: [...items.values()].map((i) => ({ id: i.id, name: i.name, parent: i.parent, folder: !!i.folder })) })); }
+  if (u.pathname === "/__addfile" && req.method === "POST") { const chunks = []; for await (const ch of req) chunks.push(ch); const f = global.__fake.byName(u.searchParams.get("folder")); const it = add("x" + ++n, u.searchParams.get("name"), f.id, { content: Buffer.concat(chunks) }); return res.end(it.id); }
+  if (u.pathname === "/__file") { const it = items.get(u.searchParams.get("id")) || global.__fake.byName(u.searchParams.get("name")); return res.end(it?.content || ""); }
   if (u.pathname === "/__addfile") { const f = global.__fake.byName(u.searchParams.get("folder")); const it = add("x" + ++n, u.searchParams.get("name"), f.id, { content: Buffer.from(u.searchParams.get("text") || "x") }); return res.end(it.id); }
   if (u.pathname === "/__msgs" && req.method === "POST") { let b = ""; for await (const ch of req) b += ch; state.messages = JSON.parse(b); return res.end("ok"); }
   if (u.pathname === "/__timer") { const t = timers[u.searchParams.get("name")]; await t.handler({}, { log: () => {}, error: console.error }); return res.end("ok"); }

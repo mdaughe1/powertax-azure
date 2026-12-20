@@ -3448,6 +3448,315 @@ const _ruleAlerts21=ruleAlerts;ruleAlerts=function(r){const out=_ruleAlerts21(r)
   else if(Math.abs(n(r.data?.book_income)-n(bi.netIncome))>.5&&famOf(r)!=="eo")out.push({severity:"warning",area:"Books",text:`Net income per books (${fmt(n(r.data?.book_income))}) differs from ${bi.source} (${fmt(n(bi.netIncome))}).`,go:"schM1",src:"rules"});
   return out};
 
+// ===================== SHARED WITH THE SERVER =====================
+// The taxpayer's Excel questionnaire: built from the return's organizer (same D / Q numbers as the listing), filled in by
+// the client and uploaded to "Client uploads"; Power Tax reads it back into the organizer and the return.
+// Used by the server (require("exceljs")) and by the page (ExcelJS from cdnjs) — so no require() here; ExcelJS is passed in.
+const PTQ = (() => {
+  const MARK = "POWER-TAX-QUESTIONNAIRE", VERSION = 3; // 2: Yes / No / N/A check boxes; 3: title block, personal info keyed by hidden columns
+  const OFF = "☐", ON = "☑";
+  const ANS = ["Yes", "No", "N/A"], DOC = ["Uploaded", "Will send later", "Don't have / N/A"], ACCT = ["Checking", "Savings"];
+  // Personal information: [field key, label, kind, spouse key]
+  const INFO = [
+    ["tp_dob", "Date of birth", "date", "sp_dob"],
+    ["tp_dl_num", "Driver's license or state ID number", "text", "sp_dl_num"],
+    ["tp_dl_state", "Issuing state", "text", "sp_dl_state"],
+    ["tp_dl_issue", "ID issue date", "date", "sp_dl_issue"],
+    ["tp_dl_exp", "ID expiration date", "date", "sp_dl_exp"],
+    ["phone", "Phone", "text", null],
+    ["email", "Email", "text", null],
+    ["addr", "Street address", "text", null],
+    ["city", "City", "text", null], ["state", "State", "text", null], ["zip", "ZIP", "text", null],
+    ["dd_routing", "Bank routing number (9 digits)", "text", null],
+    ["dd_account", "Bank account number", "text", null],
+    ["dd_type", "Account type", "acct", null],
+  ];
+  const GROUPS = [["Identification", ["tp_dob", "tp_dl_num", "tp_dl_state", "tp_dl_issue", "tp_dl_exp"]], ["Contact – only if it changed", ["phone", "email", "addr", "city", "state", "zip"]],
+    ["Refund by direct deposit", ["dd_routing", "dd_account", "dd_type"]]];
+  // ---------- look ----------
+  const NAVY = "FF0F2A44", INK = "FF1F2937", MUTED = "FF6B7280", LINE = "FFD9DEE5", BAND = "FFF7F9FC", INPUT = "FFFFFFFF", INBORDER = "FFB8C4D3", NA_FILL = "FFF1F3F6", GOLD = "FFC8A24A", OKFILL = "FFE3F2E7", OKINK = "FF1E6B34";
+  const FONT = "Calibri";
+  const thin = (argb) => ({ style: "thin", color: { argb } });
+  const box = (argb) => ({ top: thin(argb), bottom: thin(argb), left: thin(argb), right: thin(argb) });
+  const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+  const qDone = (m, a) => !!a && (m.type === "text" ? !!(a.d || "").trim() : !!a.a && (!(m.type === "text" || m.req === "always" || (m.req === "yes" && a.a === "Yes")) || !!(a.d || "").trim()));
+  function sheet(wb, name, widths, land, d, subtitle) {
+    const ws = wb.addWorksheet(name, { views: [{ showGridLines: false }], properties: { defaultRowHeight: 18 } });
+    ws.columns = widths.map((w) => ({ width: w }));
+    const span = widths.length;
+    // title block: firm · questionnaire · client / year
+    ws.mergeCells(1, 1, 1, span); const t = ws.getCell(1, 1); t.value = (d.firm || "Your tax preparer").toUpperCase(); t.font = { name: FONT, size: 9, bold: true, color: { argb: GOLD } }; ws.getRow(1).height = 16;
+    ws.mergeCells(2, 1, 2, span); const h = ws.getCell(2, 1); h.value = `${d.year} Tax Questionnaire`; h.font = { name: FONT, size: 18, bold: true, color: { argb: NAVY } }; ws.getRow(2).height = 28;
+    ws.mergeCells(3, 1, 3, span); const s = ws.getCell(3, 1); s.value = `${d.client}${d.form ? "  ·  Form " + d.form : ""}${subtitle ? "  ·  " + subtitle : ""}`; s.font = { name: FONT, size: 10, color: { argb: MUTED } };
+    for (let k = 1; k <= span; k++) ws.getCell(3, k).border = { bottom: { style: "medium", color: { argb: NAVY } } };
+    ws.getRow(4).height = 8;
+    ws.pageSetup = { orientation: land ? "landscape" : "portrait", paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.5, right: 0.5, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 } };
+    ws.headerFooter = { oddFooter: `&L&8&K6B7280${(d.firm || "").replace(/&/g, "&&")}  ·  Confidential&R&8&K6B7280Page &P of &N` };
+    return ws;
+  }
+  function header(ws, cols, center = []) {
+    const r = ws.addRow(cols); r.height = 22;
+    r.eachCell({ includeEmpty: true }, (c, k) => { c.font = { name: FONT, bold: true, size: 10, color: { argb: "FFFFFFFF" } }; c.fill = fill(NAVY); c.alignment = { vertical: "middle", horizontal: center.includes(k) ? "center" : "left", indent: center.includes(k) ? 0 : 1 }; });
+    ws.pageSetup.printTitlesRow = `${r.number}:${r.number}`; ws.views = [{ showGridLines: false, state: "frozen", ySplit: r.number }];
+    return r;
+  }
+  function body(r, band, cells) { // cells: column numbers that are plain text
+    cells.forEach((k) => { const c = r.getCell(k); c.font = { name: FONT, size: 10, color: { argb: INK } }; c.alignment = { wrapText: true, vertical: "middle", indent: 1 }; if (band) c.fill = fill(BAND); c.border = { bottom: thin(LINE) }; });
+  }
+  function input(c, list, center) {
+    c.protection = { locked: false }; c.fill = fill(INPUT); c.border = box(INBORDER); c.font = { name: FONT, size: 10, color: { argb: INK } };
+    c.alignment = { wrapText: true, vertical: "middle", horizontal: center ? "center" : "left", indent: center ? 0 : 1 };
+    if (list) c.dataValidation = { type: "list", allowBlank: true, formulae: ['"' + list.join(",") + '"'], showErrorMessage: true, errorTitle: "Choose from the list", error: "Pick one of: " + list.join(", ") };
+  }
+  function note(ws, text, span) { const r = ws.addRow([text]); ws.mergeCells(r.number, 1, r.number, span); const c = r.getCell(1); c.font = { name: FONT, size: 9, italic: true, color: { argb: MUTED } }; c.alignment = { wrapText: true, vertical: "top" }; r.height = 28; return r; }
+  const lock = (ws) => ws.protect("", { selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, formatRows: true });
+
+  // d = {returnId, year, form, client, firm, married, list[], qlist[], items{}, q{}, info{field key: value already known}}
+  async function build(ExcelJS, d) {
+    const wb = new ExcelJS.Workbook(); wb.creator = d.firm || "Power Tax"; wb.created = new Date(); wb.title = `${d.year} Tax Questionnaire – ${d.client}`;
+    const married = !!d.married; const qs = d.qlist || [], list = d.list || [];
+    const openQ = qs.filter((m, i) => !qDone(m, d.q?.[i])).length, openD = list.filter((_, i) => !["received", "na"].includes(d.items?.[i]?.s)).length;
+
+    // ---- Start here ----
+    const s0 = sheet(wb, "Start here", [3, 30, 70], false, d, "Instructions");
+    s0.properties.tabColor = { argb: NAVY };
+    const row = (a, b, opt = {}) => { const r = s0.addRow(["", a, b]); r.getCell(2).font = { name: FONT, size: 10, bold: true, color: { argb: opt.ink || NAVY } }; r.getCell(3).font = { name: FONT, size: 10, color: { argb: INK } };
+      r.getCell(2).alignment = { vertical: "top", wrapText: true }; r.getCell(3).alignment = { vertical: "top", wrapText: true }; r.height = opt.h || 30; return r; };
+    const sec = (t) => { const r = s0.addRow(["", t]); s0.mergeCells(r.number, 2, r.number, 3); r.getCell(2).font = { name: FONT, size: 12, bold: true, color: { argb: NAVY } }; r.getCell(2).border = { bottom: thin(LINE) }; r.height = 24; };
+    sec("At a glance");
+    row("Prepared for", d.client, { h: 20 }); row("Tax year", `${d.year}${d.form ? "  (Form " + d.form + ")" : ""}`, { h: 20 });
+    row("Still open", `${openQ} question${openQ === 1 ? "" : "s"}  ·  ${openD} document${openD === 1 ? "" : "s"}`, { h: 20 });
+    s0.addRow([]);
+    sec("How to complete it");
+    row("1  Questions", "For each question tick one box – Yes, No or N/A – by clicking the box and choosing ☑ (or type X). Explain where the question asks.");
+    row("2  Documents", "Tell us about each document we asked for: Uploaded, Will send later, or Don't have / N/A.");
+    row("3  Personal info", "Check birth dates, driver's license or state ID, contact details and bank details for a direct-deposit refund. What we already have is filled in – correct anything that changed.", { h: 44 });
+    row("4  Send it back", `Save the file and upload it, with all your tax documents, to your Teams channel:  Files › Power Tax › ${d.year} › Client uploads.`, { h: 36 });
+    s0.addRow([]);
+    sec("Good to know");
+    row("Only white boxes change", "Everything else is protected so the layout stays intact. We read your answers automatically and check them off in your organizer.", { h: 36 });
+    row("Your privacy", "Your ID and bank details are used only to verify your identity with the tax authorities and to deposit your refund. Your channel is private to you and our firm.", { h: 36 });
+    row("Questions?", "Reply in your Teams channel and we'll get back to you.", { h: 20 });
+    await lock(s0);
+
+    // ---- Questions ----
+    const s1 = sheet(wb, "Questions", [7, 60, 7, 7, 7, 52], true, d, `${qs.length} question${qs.length === 1 ? "" : "s"}`);
+    header(s1, ["No.", "Question", "Yes", "No", "N/A", "Explanation"], [3, 4, 5]);
+    const first = s1.rowCount + 1;
+    qs.forEach((m, i) => {
+      const a = d.q?.[i] || {}; const band = i % 2 === 1;
+      const need = m.type === "text" ? "Please explain." : m.req === "always" ? "Please explain your answer." : m.req === "never" ? "" : "If Yes, please explain.";
+      const r = s1.addRow([`Q${i + 1}`, "", "", "", "", a.d || ""]);
+      r.getCell(2).value = { richText: [{ text: m.q, font: { name: FONT, size: 10, color: { argb: INK } } }, ...(need ? [{ text: "\n" + need, font: { name: FONT, size: 9, italic: true, color: { argb: MUTED } } }] : [])] };
+      body(r, band, [1, 2]); r.getCell(1).font = { name: FONT, size: 10, bold: true, color: { argb: NAVY } }; r.getCell(1).alignment = { vertical: "middle", horizontal: "center" };
+      r.height = Math.max(36, 15 * (Math.ceil(m.q.length / 70) + (need ? 1 : 0)) + 8);
+      ANS.forEach((v, k) => { const c = r.getCell(3 + k);
+        if (m.type === "text") { c.fill = fill(NA_FILL); c.border = { bottom: thin(LINE) }; return; }
+        c.value = a.a === v ? ON : OFF; input(c, [OFF, ON], true); c.font = { name: "Segoe UI Symbol", size: 14, color: { argb: NAVY } };
+        c.dataValidation.prompt = "Choose ☑ to tick this box (or type X)."; c.dataValidation.showInputMessage = true; });
+      input(r.getCell(6)); if (qDone(m, a)) r.getCell(1).note = "Already answered – change it if something is different.";
+    });
+    if (qs.length) s1.addConditionalFormatting({ ref: `C${first}:E${first + qs.length - 1}`, rules: [{ type: "containsText", operator: "containsText", text: ON, style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: OKFILL } }, font: { color: { argb: OKINK }, bold: true } } }] });
+    s1.addRow([]); note(s1, "Tick exactly one box per question. Grey rows need a written answer only.", 6);
+    await lock(s1);
+
+    // ---- Documents ----
+    const s2 = sheet(wb, "Documents", [7, 62, 22, 48], true, d, `${openD} of ${list.length} still needed`);
+    header(s2, ["No.", "Document", "Status", "Notes"]);
+    list.forEach((t2, i) => {
+      const x = d.items?.[i] || {}; const st = x.s === "received" ? "✓ Received" : x.s === "na" ? "Not needed" : "";
+      const r = s2.addRow([`D${i + 1}`, t2, st, ""]); body(r, i % 2 === 1, [1, 2]); r.height = Math.max(24, 15 * Math.ceil(t2.length / 72) + 8);
+      r.getCell(1).font = { name: FONT, size: 10, bold: true, color: { argb: NAVY } }; r.getCell(1).alignment = { vertical: "middle", horizontal: "center" };
+      if (!st) { input(r.getCell(3), DOC); input(r.getCell(4)); }
+      else { [3, 4].forEach((k) => { const c = r.getCell(k); c.border = { bottom: thin(LINE) }; if (i % 2 === 1) c.fill = fill(BAND); });
+        r.getCell(3).font = { name: FONT, size: 10, bold: true, color: { argb: x.s === "received" ? OKINK : MUTED } }; r.getCell(3).alignment = { vertical: "middle", indent: 1 };
+        [1, 2].forEach((k) => { r.getCell(k).font = { ...r.getCell(k).font, color: { argb: MUTED } }; }); }
+    });
+    s2.addRow([]); note(s2, `Upload documents to Files › Power Tax › ${d.year} › Client uploads in your Teams channel. Rows already received are shown in grey.`, 4);
+    await lock(s2);
+
+    // ---- Personal info ----
+    const s3 = sheet(wb, "Personal info", [44, 30, 30, 2, 2], false, d, "Identification, contact and refund details");
+    const known = d.info || {};
+    const show = (k2, kind) => { const v = known[k2]; if (v === undefined || v === "") return "";
+      if (kind === "date") { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : v; } return kind === "acct" ? (/sav/i.test(v) ? "Savings" : "Checking") : String(v); };
+    let n = 0;
+    for (const [title, keys] of GROUPS) {
+      const hr = header(s3, [title, keys.some((k) => INFO.find((x) => x[0] === k)[3]) ? "Taxpayer" : "", keys.some((k) => INFO.find((x) => x[0] === k)[3]) && married ? "Spouse" : ""]);
+      s3.pageSetup.printTitlesRow = undefined; s3.views = [{ showGridLines: false }]; hr.height = 22;
+      for (const k of keys) { const [key, label, kind, sk] = INFO.find((x) => x[0] === k);
+        const r = s3.addRow([label, show(key, kind), sk && married ? show(sk, kind) : "", key, sk || ""]); body(r, n++ % 2 === 1, [1]); r.height = 22;
+        const c = r.getCell(2); input(c, kind === "acct" ? ACCT : null); if (kind === "date") { c.numFmt = "mm/dd/yyyy"; c.note = "Date, e.g. 04/15/1980"; } else if (kind === "text") c.numFmt = "@";
+        if (sk && married) { const c2 = r.getCell(3); input(c2); if (kind === "date") c2.numFmt = "mm/dd/yyyy"; else c2.numFmt = "@"; }
+        else { const c3 = r.getCell(3); if (n % 2 === 0) c3.fill = fill(BAND); c3.border = { bottom: thin(LINE) }; } }
+      s3.addRow([]);
+    }
+    s3.getColumn(4).hidden = true; s3.getColumn(5).hidden = true; // field keys, for reading it back
+    note(s3, "Bank details are used only for a direct-deposit refund (or a balance due you ask us to debit). Double-check the routing and account numbers against a check or your bank's letter.", 3);
+    await lock(s3);
+
+    // marker (hidden)
+    const sh = wb.addWorksheet("_pt", { state: "veryHidden" });
+    sh.addRow([MARK, VERSION, d.returnId, d.year, d.form || "", new Date().toISOString()]);
+    return wb.xlsx.writeBuffer();
+  }
+
+  const txt = (c) => { const v = c?.value; if (v == null) return ""; if (v instanceof Date) return v.toISOString().slice(0, 10);
+    if (typeof v === "object") { if (v.richText) return v.richText.map((x) => x.text).join(""); if (v.result !== undefined) return String(v.result); if (v.text) return String(v.text); }
+    return String(v).trim(); };
+  const isoDate = (s) => { s = String(s || "").trim(); if (!s) return ""; let m;
+    if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return `${m[1]}-${m[2]}-${m[3]}`;
+    if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(s))) { const y = m[3].length === 2 ? (Number(m[3]) > 30 ? "19" : "20") + m[3] : m[3]; return `${y}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`; }
+    if (/^\d{5}$/.test(s)) { const dt = new Date(Date.UTC(1899, 11, 30) + Number(s) * 864e5); return dt.toISOString().slice(0, 10); }
+    return s; };
+  // -> null if it isn't a Power Tax questionnaire; otherwise {returnId, year, answers[{n,a,d}], docs[{n,status,note}], info{key:value}}
+  async function read(ExcelJS, buf) {
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
+    const sh = wb.getWorksheet("_pt"); if (!sh || txt(sh.getCell("A1")) !== MARK) return null;
+    const ver = Number(txt(sh.getCell("B1"))) || 1; const checked = (v) => /[☑✔✓✅xX]|^(yes|true|1)$/i.test(String(v).trim()) && !/^☐$/.test(String(v).trim());
+    const out = { returnId: txt(sh.getCell("C1")), year: Number(txt(sh.getCell("D1"))) || null, answers: [], docs: [], info: {} };
+    const s1 = wb.getWorksheet("Questions");
+    s1?.eachRow((r, i) => { if (i === 1) return; const n = Number(String(txt(r.getCell(1))).replace(/^Q/i, "")); if (!n) return;
+      let a = "", d = "";
+      if (ver >= 2) { const on = ANS.filter((v, k) => checked(txt(r.getCell(3 + k)))); a = on.length === 1 ? on[0] : on.length > 1 ? on[0] : ""; d = txt(r.getCell(6)); if (on.length > 1) d = (d ? d + " " : "") + `(more than one box checked: ${on.join(", ")})`; }
+      else { a = txt(r.getCell(3)); a = /^y/i.test(a) ? "Yes" : /^n\/?a$|^not/i.test(a) ? "N/A" : /^n/i.test(a) ? "No" : ""; d = txt(r.getCell(4)); }
+      if (a || d) out.answers.push({ n, a, d }); });
+    const s2 = wb.getWorksheet("Documents");
+    s2?.eachRow((r, i) => { if (i === 1) return; const n = Number(String(txt(r.getCell(1))).replace(/^D/i, "")); if (!n) return;
+      const s = txt(r.getCell(3)); const note = txt(r.getCell(4)); if (/^received|^not needed/i.test(s)) return;
+      const status = /^upload/i.test(s) ? "received" : /don'?t have|n\/a/i.test(s) ? "na" : /later/i.test(s) ? "later" : note ? "note" : "";
+      if (status) out.docs.push({ n, status, note }); });
+    const s3 = wb.getWorksheet("Personal info");
+    const rowsOf = () => { if (ver >= 3) { const m = []; s3.eachRow((r) => { const k = txt(r.getCell(4)); const f = INFO.find((x) => x[0] === k); if (f) m.push([f, r]); }); return m; } return INFO.map((f, i) => [f, s3.getRow(i + 2)]); };
+    if (s3) rowsOf().forEach(([[k, , kind, sk], r]) => {
+      const fix = (v) => (kind === "date" ? isoDate(v) : kind === "acct" ? (/sav/i.test(v) ? "savings" : /check/i.test(v) ? "checking" : "") : v.replace(/\s+/g, " ").trim());
+      const v = fix(txt(r.getCell(2))); if (v) out.info[k] = v;
+      if (sk) { const v2 = fix(txt(r.getCell(3))); if (v2) out.info[sk] = v2; } });
+    return out;
+  }
+  const looksLike = (name) => /questionnaire.*\.xlsx$|\.xlsx$/i.test(String(name || ""));
+  return { build, read, looksLike, INFO, MARK };
+})();
+
+
+const PTR=(()=>{const module={exports:{}};const require=()=>{throw new Error("server only")};
+// Client replies in Teams to the organizer listing: answers to questions and responses to document requests.
+// The listing numbers every document request D1, D2 … and every question Q1, Q2 … (their place in the organizer, so the
+// numbers never change). A reply such as
+//     Q1 Yes – we bought a house in May
+//     Q4 no
+//     D3 attached            (with the file attached to the reply)
+//     D5 we don't have one this year
+// is read line by line; replies that don't use the numbers are read by Claude (when AI is available).
+const strip = (html) => String(html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|tr|h\d)>/gi, "\n").replace(/<[^>]+>/g, " ")
+  .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/[ \t]+/g, " ").split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+
+const YES = /^(yes|y|yep|yeah|correct|true)\b/i, NO = /^(no|n|nope|none|false)\b/i, NA = /^(n\/?a|not applicable|does not apply|doesn't apply)\b/i;
+const HAVE_NOT = /\b(n\/?a|not applicable|don'?t have|do not have|didn'?t (get|receive|have)|did not (get|receive|have)|none|no longer|not this year|doesn'?t apply|does not apply|not needed|not required|we rent|don'?t own|do not own|never (got|received|had))\b|\bno\s+(\w+\s+){0,3}(bills?|statements?|forms?|documents?|letters?|receipts?|1099s?|w-?2s?|k-?1s?|1098s?)\b/i;
+const SENT = /\b(attached|attaching|uploaded|upload(ed)? (it|them)|sent|sending (it )?now|here (it )?is|here are|included|in the files?|added)\b/i;
+const LATER = /\b(later|next week|tomorrow|soon|will (send|upload|get|bring)|waiting (for|on)|haven'?t (got|received)|not yet|still waiting)\b/i;
+
+// one reference per code: {kind:"q"|"d", n (1-based), rest}
+function codes(text) {
+  const out = []; const re = /(?:^|[\s,;(])(?:#\s*)?([QqDd])\s*\.?\s*(\d{1,3})\b[\s.:)\-–—]*/g; let m; const hits = [];
+  while ((m = re.exec(text))) hits.push({ kind: m[1].toLowerCase(), n: Number(m[2]), start: m.index, end: re.lastIndex });
+  hits.forEach((h, i) => out.push({ kind: h.kind, n: h.n, rest: text.slice(h.end, hits[i + 1] ? hits[i + 1].start : undefined).trim().replace(/^[,;]\s*/, "") }));
+  return out;
+}
+// what the reply says, without AI
+function parse(text, hasFiles) {
+  const answers = [], docs = [];
+  for (const c of codes(text)) {
+    if (c.kind === "q") {
+      const t = c.rest; let a = "", d = t;
+      if (NA.test(t)) { a = "N/A"; d = t.replace(NA, ""); } else if (YES.test(t)) { a = "Yes"; d = t.replace(YES, ""); } else if (NO.test(t)) { a = "No"; d = t.replace(NO, ""); }
+      d = d.replace(/^[\s,.:;\-–—]+/, "").trim();
+      if (a || d) answers.push({ n: c.n, a, d });
+    } else {
+      const t = c.rest; let status = "";
+      if (HAVE_NOT.test(t)) status = "na"; else if (LATER.test(t)) status = "later"; else if (SENT.test(t) || hasFiles || !t) status = hasFiles || SENT.test(t) ? "received" : "";
+      const note = t.replace(SENT, "").replace(/^[\s,.:;\-–—]+|[\s,.:;\-–—]+$/g, "").length > 2 ? t : ""; // "D3 attached" needs no note
+      if (status || t) docs.push({ n: c.n, status: status || "note", note });
+    }
+  }
+  return { answers, docs };
+}
+// free text: ask Claude which questions and requests it answers
+async function readWithAI(r, text, files, openQs, openDs) {
+  const { callClaude } = require("../functions/ai");
+  const prompt = `A tax client replied in their Microsoft Teams channel to their CPA firm's ${r.year} ${r.form || ""} organizer list.
+Their reply:
+"""
+${text.slice(0, 6000)}
+"""
+${files.length ? `Files attached to the reply: ${files.join(", ")}\n` : ""}
+Questions still open (Q number: question):
+${openQs.map(([n, m]) => `Q${n}: ${m.q}${m.type === "text" ? " (text answer)" : " (Yes / No / N/A)"}`).join("\n") || "(none)"}
+Documents still requested (D number: document):
+${openDs.map(([n, t]) => `D${n}: ${t}`).join("\n") || "(none)"}
+Which questions does the reply answer, and which document requests does it respond to? Only include ones the client clearly addresses; ignore greetings and thanks.
+Return JSON only: {"answers":[{"q":<Q number>,"a":"Yes"|"No"|"N/A"|"","d":"the client's explanation in their words, or empty"}],
+"docs":[{"d":<D number>,"status":"received" (sent or attached now) | "na" (they don't have it / doesn't apply) | "later" (will send later),"note":"short note in their words"}]}`;
+  const msg = await callClaude({ prompt }, 2 * 60000);
+  const t = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  const m = t.match(/\{[\s\S]*\}/); if (!m) return { answers: [], docs: [] };
+  const j = JSON.parse(m[0]);
+  return { answers: (j.answers || []).map((x) => ({ n: Number(x.q), a: ["Yes", "No", "N/A"].includes(x.a) ? x.a : "", d: String(x.d || "").slice(0, 2000) })),
+    docs: (j.docs || []).map((x) => ({ n: Number(x.d), status: ["received", "na", "later"].includes(x.status) ? x.status : "note", note: String(x.note || "").slice(0, 500) })) };
+}
+const qDone = (m, a) => !!a && (m.type === "text" ? !!(a.d || "").trim() : !!a.a && (!(m.type === "text" || m.req === "always" || (m.req === "yes" && a.a === "Yes")) || !!(a.d || "").trim()));
+
+// apply one reply to the return's organizer; returns what changed (for the log and the thank-you post)
+function apply(r, parsed, who, files, at) {
+  const o = { ...(r.organizer || {}) }; const list = o.list || [], qs = o.qlist || [];
+  o.items = { ...(o.items || {}) }; o.q = { ...(o.q || {}) };
+  const done = [];
+  for (const x of parsed.answers) {
+    const i = x.n - 1; const m = qs[i]; if (!m) continue;
+    const old = o.q[i] || {}; const d = x.d ? (old.d && old.src === "teams" && !old.d.includes(x.d) ? old.d + "\n" + x.d : x.d) : old.d || "";
+    o.q[i] = { ...old, ...(x.a && m.type !== "text" ? { a: x.a } : {}), d: m.type === "text" && !x.d && x.a ? x.a : d, at, by: who, src: "teams" };
+    done.push(`Q${x.n} ${qDone(m, o.q[i]) ? "answered" : "noted (please add details)"}`);
+  }
+  for (const x of parsed.docs) {
+    const i = x.n - 1; if (!list[i]) continue; const old = o.items[i] || {};
+    const note = x.note ? `Client: ${x.note}`.slice(0, 500) : old.note;
+    if (x.status === "received" || x.status === "na") {
+      if (["received", "na"].includes(old.s) && old.src !== "teams") { o.items[i] = { ...old, note }; continue; } // the firm already checked it off
+      o.items[i] = { ...old, s: x.status, at, by: who, src: "teams", note, ...(files.length && x.status === "received" && !old.docName ? { docName: files.join(", ") } : {}) };
+      done.push(`D${x.n} ${x.status === "na" ? "marked N/A" : "received"}`);
+    } else if (note && note !== old.note) { o.items[i] = { ...old, note }; done.push(`D${x.n} noted`); }
+  }
+  r.organizer = o; return done;
+}
+// example reply lines for the listing, using the client's own open numbers
+function examples(openD, openQ) { // arrays of 1-based numbers
+  const ex = [];
+  if (openD[0]) ex.push(`D${openD[0]} attached`);
+  if (openD[1]) ex.push(`D${openD[1]} don't have one this year`);
+  if (openQ[0]) ex.push(`Q${openQ[0]} Yes – (your explanation)`);
+  if (openQ[1]) ex.push(`Q${openQ[1]} No`);
+  return ex;
+}
+// personal information from the questionnaire (birth dates, ID, bank): filled in where blank; differences are listed for review
+const INFO_LABEL = { tp_dob: "Taxpayer date of birth", sp_dob: "Spouse date of birth", tp_dl_num: "Taxpayer ID number", sp_dl_num: "Spouse ID number", tp_dl_state: "Taxpayer ID state", sp_dl_state: "Spouse ID state",
+  tp_dl_issue: "Taxpayer ID issue date", sp_dl_issue: "Spouse ID issue date", tp_dl_exp: "Taxpayer ID expiration", sp_dl_exp: "Spouse ID expiration", phone: "Phone", email: "Email", addr: "Street address", city: "City", state: "State", zip: "ZIP",
+  dd_routing: "Direct deposit routing #", dd_account: "Direct deposit account #", dd_type: "Account type" };
+function applyInfo(r, info, src) {
+  r.data = { ...(r.data || {}) }; const filled = [], diff = []; const aiKeys = new Set(r.ai?.fields || []);
+  for (const [k, v] of Object.entries(info || {})) {
+    if (!INFO_LABEL[k] || v === "" || v == null) continue; const cur = r.data[k];
+    if (cur === undefined || cur === "" || aiKeys.has(k)) { if (cur !== v) { r.data[k] = v; aiKeys.add(k); filled.push(INFO_LABEL[k]); } }
+    else if (String(cur).trim().toLowerCase() !== String(v).trim().toLowerCase()) diff.push(`${INFO_LABEL[k]}: ${src} shows a different value than the one entered by hand – not changed.`);
+  }
+  if (filled.length) r.ai = { ...(r.ai || {}), fields: [...aiKeys], reviewed: false, at: Date.now() };
+  if (diff.length) r.aiConflicts = [...(r.aiConflicts || []), ...diff].slice(-40);
+  return { filled, diff };
+}
+module.exports = { applyInfo, examples, strip, codes, parse, readWithAI, apply, qDone };
+
+return module.exports})();
+
 // ===================== ORGANIZER: Y / N / N/A QUESTIONS WITH REQUIRED TEXT, DOCUMENT UPLOAD & CHECK-OFF, LISTINGS, YEAR LOCK =====================
 // r.organizer.q[i]      = {a:"Yes"|"No"|"N/A", d:"text response", at, by}
 // r.organizer.items[i]  = {s:"received"|"na"|"", note, at, by, src:"upload"|"teams"|"manual", docId, docName}
@@ -3514,17 +3823,19 @@ const _organizerHTML22=organizerHTML;organizerHTML=function(r,forTeams){const c=
   <h3>Documents we need</h3><ul>${items.map((it,i)=>{const x=o.items?.[i]||{};return`<li>${x.s==="received"?"✅ ":x.s==="na"?"➖ ":"⬜ "}${esc(it)}${x.s==="received"?` <i>(received ${esc(new Date(x.at||Date.now()).toLocaleDateString())})</i>`:""}</li>`}).join("")}</ul>
   <h3>Questions</h3><ol>${qs.map((m,i)=>{const a=o.q?.[i]||{};return`<li>${esc(m.q)}<br>${m.type==="text"?"":`${chk(a.a==="Yes")} Yes &nbsp; ${chk(a.a==="No")} No &nbsp; ${chk(a.a==="N/A")} N/A`}${orgNeedsText(m,a)||a.d?`<br><span style="color:#555">${m.type==="text"||m.req==="always"?"Response":"If yes, please explain"}:</span> ${a.d?esc(a.d):"________________________________"}`:""}</li>`}).join("")}</ol>`;
   return forTeams?body:`<!doctype html><html><head><meta charset="utf-8"><title>${esc(c.name)} ${r.year} Organizer</title><style>body{font-family:Segoe UI,Arial,sans-serif;max-width:760px;margin:24px auto;color:#14202E;line-height:1.6}h2{color:#0F2A44}li{margin-bottom:6px}</style></head><body>${body}</body></html>`};
-function orgListingHTML(r){const c=clientOf(r),o=r.organizer||{},F=S.firm||{};const items=orgAllItems(r),qs=orgAllQs(r);const st=orgStatus(r);
-  const need=items.map((it,i)=>[it,o.items?.[i]||{},i]).filter(([,x])=>!["received","na"].includes(x.s));const got=items.map((it,i)=>[it,o.items?.[i]||{}]).filter(([,x])=>x.s==="received");
+function orgListingHTML(r){const c=clientOf(r),o=r.organizer||{},F=S.firm||{};const items=orgAllItems(r),qs=orgAllQs(r);  // only what is still outstanding
+  const need=items.map((it,i)=>[it,o.items?.[i]||{},i]).filter(([,x])=>!["received","na"].includes(x.s));
   const openQ=qs.map((m,i)=>[m,o.q?.[i],i]).filter(([m,a])=>!orgQDone(m,a));
-  return`<h3>${r.year} tax documents – updated list for ${esc(c.name)}</h3><p>${st.got} of ${st.items} documents received · ${st.ans} of ${st.qs} questions answered · as of ${esc(new Date().toLocaleDateString())}</p>
-  ${need.length?`<p><b>Still needed (${need.length}):</b></p><ul>${need.map(([it,x,i])=>`<li>D${i+1}. ${esc(it)}${x.note?` <i>(${esc(x.note)})</i>`:""}</li>`).join("")}</ul>`:"<p><b>All requested documents are in – thank you!</b></p>"}
+  const ex=[need[0]&&`D${need[0][2]+1} attached`,need[1]&&`D${need[1][2]+1} don't have one this year`,openQ[0]&&`Q${openQ[0][2]+1} Yes – (your explanation)`,openQ[1]&&`Q${openQ[1][2]+1} No`].filter(Boolean);
+  return`<h3>${r.year} tax documents – still needed from ${esc(c.name)}</h3><p>${need.length} document${need.length===1?"":"s"} and ${openQ.length} question${openQ.length===1?"":"s"} outstanding · as of ${esc(new Date().toLocaleDateString())}</p>
+  ${need.length?`<p><b>Documents still needed (${need.length}):</b></p><ul>${need.map(([it,x,i])=>`<li>D${i+1}. ${esc(it)}${x.note?` <i>(${esc(x.note)})</i>`:""}</li>`).join("")}</ul>`:""}
   ${openQ.length?`<p><b>Questions to answer (${openQ.length}):</b></p><ul>${openQ.map(([m,a,i])=>`<li>Q${i+1}. ${esc(m.q)} ${m.type==="text"?"(please explain)":m.req==="always"?"(Yes / No / N/A, and please explain)":m.req==="never"?"(Yes / No / N/A)":"(Yes / No / N/A – explain if Yes)"}${a?.a?` – you said ${esc(a.a)}; please add details`:""}</li>`).join("")}</ul>`:""}
-  ${got.length?`<p><b>Received:</b></p><ul>${got.map(([it,x])=>`<li>✅ ${esc(it)} – ${esc(new Date(x.at||Date.now()).toLocaleDateString())}</li>`).join("")}</ul>`:""}
-  ${need.length||openQ.length?`<p><b>How to answer:</b> reply to this post. Attach documents to your reply and type the numbers, one per line, for example:<br>${[need[0]&&`D${need[0][2]+1} attached`,need[1]&&`D${need[1][2]+1} don't have one this year`,openQ[0]&&`Q${openQ[0][2]+1} Yes – (your explanation)`,openQ[1]&&`Q${openQ[1][2]+1} No`].filter(Boolean).join("<br>")}<br>Your organizer is updated within the hour. You can also upload to the <b>Files</b> tab of this channel (Power Tax › ${r.year}).</p>`:""}
+  ${need.length||openQ.length?`<p><b>How to send them:</b> upload your documents and your completed questionnaire to the <b>Files</b> tab of this channel › Power Tax › ${r.year} › <b>Client uploads</b>.<br>
+   Your Excel questionnaire is in Power Tax › ${r.year} › 10 From your preparer › ${r.year} Tax Questionnaire.xlsx – it also asks for birth dates, driver's license or state ID, and bank details for a direct-deposit refund.<br>
+   Or reply to this post: attach documents and type the numbers, one per line, for example:<br>${ex.join("<br>")}<br>Your organizer is updated within the hour.</p>`:"<p><b>Everything we asked for is in – thank you!</b></p>"}
   <p>${esc(F.name||"")}</p>`}
 async function orgSendListing(r,{auto}={}){const c=clientOf(r);if(r.locked){toast("The tax year is locked.",true);return false}
-  try{await m365("teams_send_channel_message",{teamId:c.team.teamId,channelId:c.team.channelId,subject:`${r.year} tax documents – updated list`,body:orgListingHTML(r),bodyType:"html"});
+  try{await m365("teams_send_channel_message",{teamId:c.team.teamId,channelId:c.team.channelId,subject:`${r.year} tax documents – still needed`,body:orgListingHTML(r),bodyType:"html"});
     r.organizer={...(r.organizer||{})};r.organizer.remind={...(r.organizer.remind||{}),last:Date.now(),count:(r.organizer.remind?.count||0)+1};put("returns",r.id,r,{now:true});
     try{audit("Organizer listing sent",`${c.name} ${r.year}${auto?" (automatic)":""}`)}catch{}if(!auto)toast("Updated listing posted to the client's Teams channel.");return true}
   catch(e){toast(e.code?mcpErr(e):(e.message||String(e)),true);return false}}
@@ -3961,6 +4272,82 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-act
   if(a==="rpall"){UI.rp.all=!UI.rp.all;render()}
   else if(a==="rpnow"){UI.rp.busy=true;render();try{const j=await azFetch("/api/teams-replies",{method:"POST"});const mine=(j.log||[]).filter(x=>x.startsWith(clientOf(cur())?.name||"\u0000"));
     toast(mine.length?mine.slice(-3).join(" · "):"No new replies.");}catch(err){toast(err.message,true)}UI.rp.busy=false;render()}});
+// ===================== CLIENT UPLOADS FOLDER, PERMANENT RECORDS (ID / BANK), EXCEL QUESTIONNAIRE =====================
+// Power Tax › <year> › Client uploads   the client puts every tax document (and the completed questionnaire) here.
+// On sync: Claude reads each new file and fills in the return, then the file is moved to its section folder – or to
+// 00 Permanent information for driver's licenses / IDs (birth dates, ID numbers) and checks / bank letters (direct deposit).
+// The completed Excel questionnaire is read back into the organizer and the return, then filed in Other support.
+const PT_IN="Client uploads";
+const PT_PERM_RE=/driver|licen[cs]e|state id|\bid card|passport|birth cert|social security card|ss card|voided|void check|bank letter|direct deposit/i;
+// identity fields for e-file (many states ask for the driver's license or state ID)
+(()=>{const s=SCH.ind;if(!s||s.some(x=>x.id==="idv"))return;const at=s.findIndex(x=>x.id==="pay");
+  const f=[["tp_dl_num","Taxpayer driver's license / state ID #","text",{h:"From the license or state ID. Some states require it to e-file."}],["tp_dl_state","Taxpayer ID issuing state","text"],["tp_dl_issue","Taxpayer ID issue date","date"],["tp_dl_exp","Taxpayer ID expiration date","date"],
+    ["sp_dl_num","Spouse driver's license / state ID #","text",{if:"married"}],["sp_dl_state","Spouse ID issuing state","text",{if:"married"}],["sp_dl_issue","Spouse ID issue date","date",{if:"married"}],["sp_dl_exp","Spouse ID expiration date","date",{if:"married"}]];
+  s.splice(at<0?s.length:at,0,{id:"idv",t:"Identity verification (e-file)",ref:"driver's license / state ID",f});
+  const pay=s.find(x=>x.id==="pay");const rt=pay?.f.find(x=>x[0]==="dd_routing");if(rt)rt[3]={...(rt[3]||{}),h:"From a voided check: the 9 digits between the ⑆ symbols at the bottom left; the account number follows it (not the check number)."}})();
+
+// ---------- folders ----------
+async function ptInbox(r){const c=clientOf(r);const yr=ptYear(r);if(!yr)return null;if(yr.inbox?.uri)return yr.inbox;
+  yr.inbox=await ptFolder(c.pt.driveId,yr,PT_IN);put("clients",c.id,c,{now:true});return yr.inbox}
+const _ptSetup29=ptSetup;ptSetup=async function(r,o){const yr=await _ptSetup29(r,o);try{await ptInbox(r)}catch{}return yr};
+// pull also reads Client uploads (new files) and keeps Permanent information files from looking "missing"
+const _ptPull29=ptPull;ptPull=async function(r){const fresh=await _ptPull29(r);const yr=ptYear(r);if(!yr)return fresh;const c=clientOf(r);
+  const have=new Set((r.docs||[]).map(x=>x.remoteUri).filter(Boolean));const live=new Set();
+  try{const ib=await ptInbox(r);for(const it of await ptKids(ib.uri)){if(it.kind!=="file")continue;live.add(it.uri);if(have.has(it.uri))continue;
+    const xl=/\.xlsx$/i.test(it.name);const d={id:uid(),name:it.name,size:it.size,remoteUri:it.uri,source:"teams",ptSection:PT_IN,inbox:true,addedAt:Date.now(),pendingAI:!xl,maybeQ:xl};r.docs=[...(r.docs||[]),d];fresh.push(d);have.add(it.uri)}}catch{}
+  try{if(c.pt.perm?.uri)for(const it of await ptKids(c.pt.perm.uri))if(it.kind==="file")live.add(it.uri)}catch{}
+  (r.docs||[]).forEach(d=>{if(d.source==="teams"&&(d.ptSection===PT_IN||d.ptSection===PT_PERM))d.missing=!live.has(d.remoteUri)});
+  return fresh};
+// where a file from Client uploads goes
+function ptDestFor(r,d){const t=`${d.ai?.docType||""} ${d.ai?.summary||""} ${d.name||""}`;return PT_PERM_RE.test(t)?PT_PERM:ptSectionFor(r,d)}
+// ---------- the completed questionnaire ----------
+function ptApplyQuestionnaire(r,q,label){r.organizer={...(r.organizer||{}),list:orgAllItems(r),qlist:orgAllQs(r)};
+  const done=PTR.apply(r,q,"Client (questionnaire)",[],Date.now());const inf=PTR.applyInfo(r,q.info,"The questionnaire");
+  const rx=(r.organizer.replies||[]).slice(-49);rx.push({at:Date.now(),who:"Client (questionnaire)",text:`Excel questionnaire: ${label}`,files:[label],done:[...done,...(inf.filled.length?[`filled ${inf.filled.join(", ")}`]:[])]});r.organizer.replies=rx;
+  return{done,filled:inf.filled,diff:inf.diff}}
+// move what is in Client uploads to where it belongs (after Claude has read it and filled in the return)
+async function ptFileInbox(r){const c=clientOf(r);const yr=ptYear(r);if(!yr||!c.pt)return{moved:0,q:0};let moved=0,qn=0,fail=0;
+  const secs=Object.keys(yr.secs||{});const last=secs[secs.length-1];
+  for(const d of(r.docs||[]).filter(x=>x.inbox&&!x.missing)){const{driveId,itemId}=uriParts(d.remoteUri);let sec=null;
+    if(d.maybeQ){d.maybeQ=false;let q=null;try{if(AZ.on){const j=await azFetch("/api/questionnaire-read",{method:"POST",body:JSON.stringify({uri:d.remoteUri})});if(!j.notQuestionnaire)q=j}}catch(e){d.syncNote=e.message}
+      if(q){const res=ptApplyQuestionnaire(r,q,d.name);d.questionnaire=true;d.ai={docType:"Tax questionnaire",summary:`${res.done.length} organizer items, ${res.filled.length} personal details`,at:Date.now()};sec=last;qn++}
+      else{d.pendingAI=true;continue}}   // an ordinary spreadsheet: Claude reads it first (next sync)
+    if(d.pendingAI)continue;               // not read yet (AI off or failed) – leave it in Client uploads
+    sec=sec||ptDestFor(r,d);const dest=sec===PT_PERM?c.pt.perm?.itemId:yr.secs[sec]?.itemId;if(!dest)continue;
+    try{await m365("sharepoint_move_item",{driveId,itemId,destinationParentItemId:dest});d.ptSection=sec;d.inbox=false;d.movedAt=Date.now();delete d.syncNote;moved++}
+    catch(e){d.syncNote=`Couldn't move it to ${sec}: ${e.code?mcpErr(e):(e.message||e)}`;fail++}}
+  if(moved||qn){try{orgAutoMatch(r)}catch{}put("returns",r.id,r,{now:true})}return{moved,q:qn,fail}}
+const _ptSync29=ptSync;ptSync=async function(r,o={}){if(!r)return;try{if(mcp&&ptYear(r))await ptInbox(r)}catch{}await _ptSync29(r,o);
+  if(!mcp||!ptYear(r))return;try{const x=await ptFileInbox(r);if(x.moved||x.q){const m=`${x.moved?`${x.moved} file${x.moved===1?"":"s"} moved from ${PT_IN} to their folders`:""}${x.moved&&x.q?"; ":""}${x.q?"questionnaire read into the organizer":""}${x.fail?` (${x.fail} couldn't be moved)`:""}.`;UI.pt={msg:(UI.pt?.msg?UI.pt.msg+" ":"")+m[0].toUpperCase()+m.slice(1)};if(!o.quiet)toast(UI.pt.msg);render()}}catch(e){toast(e.message||String(e),true)}};
+
+// ---------- Excel questionnaire on the Organizer page ----------
+UI.xq=UI.xq||{};
+let _exceljs=null;function loadExcelJS(){if(window.ExcelJS)return Promise.resolve(window.ExcelJS);if(_exceljs)return _exceljs;
+  _exceljs=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";s.onload=()=>window.ExcelJS?ok(window.ExcelJS):no(new Error("Excel library didn't load."));s.onerror=()=>{_exceljs=null;no(new Error("Couldn't load the Excel library. Check the internet connection."))};document.head.appendChild(s)});return _exceljs}
+function xqData(r){const c=clientOf(r),o=r.organizer||{};const info={};if(can("clients.pii"))PTQ.INFO.forEach(([k,,,sk])=>[k,sk].forEach(x=>{if(x&&r.data?.[x]!==undefined&&r.data[x]!=="")info[x]=r.data[x]}));
+  return{returnId:r.id,year:r.year,form:r.form,client:c.name,firm:S.firm?.name||"",married:["MFJ","MFS","QSS"].includes(r.data?.filing_status),list:orgAllItems(r),qlist:orgAllQs(r),items:o.items||{},q:o.q||{},info}}
+async function xqBlob(r){if(AZ.on){const res=await fetch(`/api/questionnaire/${encodeURIComponent(r.id)}`,{credentials:"same-origin"});if(!res.ok)throw new Error((await res.json().catch(()=>({}))).error||`Couldn't build the questionnaire (${res.status}).`);return res.blob()}
+  const E=await loadExcelJS();return new Blob([await PTQ.build(E,xqData(r))],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}
+function xqPanel(r){const o=r.organizer||{};const x=o.xlsx;const yr=ptYear(r);const back=(r.docs||[]).filter(d=>d.questionnaire);
+  return`<div class="panel" style="margin-bottom:14px"><div class="spread"><div><h2 style="margin:0">Excel questionnaire</h2>
+    <div class="small muted">Questions (Y / N / N/A with explanations), the document checklist (D numbers) and personal info – birth dates, driver's license or state ID, and bank details for direct deposit – pre-filled with everything already known. The client fills it in and uploads it to ${esc(PT_IN)} with their documents; it is read back automatically.</div></div>
+    <div class="row"><button class="btn sm" data-act="xqdl" ${UI.xq.busy?"disabled":""}>⬇ Download .xlsx</button><button class="btn sm primary" data-act="xqteams" ${UI.xq.busy||!yr||!mcp||!can("teams.use")||r.locked?"disabled":""} title="${yr?"Puts it in Power Tax › "+r.year+" › 10 From your preparer":"Set up the client's Power Tax folders in Teams first"}">Put in client's Teams folder</button>
+     <label class="btn sm" title="Read a completed questionnaire the client sent another way">⬆ Read completed…<input type="file" hidden accept=".xlsx" data-xqread></label></div></div>
+   <p class="small" style="margin:8px 0 0">${x?.at?`In Teams since ${esc(stamp(x.at))}${x.webUrl?` · <a href="${esc(x.webUrl)}" target="_blank" rel="noopener">open ↗</a>`:""}.`:"Not in Teams yet – it's put there automatically with the first listing."}
+    ${back.length?` · Completed questionnaire received ${esc(stamp(back[back.length-1].addedAt))}.`:""}</p></div>`}
+const _orgRemindPanel29=orgRemindPanel;orgRemindPanel=function(r){return _orgRemindPanel29(r)+xqPanel(r)};
+document.addEventListener("click",async e=>{const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;const r=cur();if(!r)return;
+  if(a==="xqdl"){UI.xq.busy=true;render();try{const b=await xqBlob(r);const u=URL.createObjectURL(b);const l=document.createElement("a");l.href=u;l.download=`${r.year} Tax Questionnaire - ${clientOf(r).name}.xlsx`.replace(/&/g,"and").replace(/[^\x20-\x7e]/g,"-").replace(/[\\/:*?"<>|]/g,"-");document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}catch(err){toast(err.message,true)}UI.xq.busy=false;render()}
+  else if(a==="xqteams"){UI.xq.busy=true;render();try{let placed;
+      if(AZ.on)placed=await azFetch(`/api/questionnaire/${encodeURIComponent(r.id)}/teams`,{method:"POST"});
+      else{const yr=ptYear(r);const o=await uploadTo(clientOf(r).pt.driveId,yr.out.itemId,`${r.year} Tax Questionnaire.xlsx`,{blob:await xqBlob(r)});placed={itemId:uriParts(o.uri).itemId,webUrl:o.webUrl,at:Date.now()}}
+      r.organizer={...(r.organizer||{}),xlsx:placed};put("returns",r.id,r,{now:true});toast(`Questionnaire put in Power Tax › ${r.year} › 10 From your preparer.`)}catch(err){toast(err.code?mcpErr(err):err.message,true)}UI.xq.busy=false;render()}});
+document.addEventListener("change",async e=>{const t=e.target;if(!t.matches?.("[data-xqread]"))return;const f=t.files?.[0];t.value="";const r=cur();if(!f||!r)return;
+  if(!canEditRet(r)){toast(r.locked?"The tax year is locked.":"This return is read-only for you.",true);return}
+  try{const E=await loadExcelJS();const q=await PTQ.read(E,await f.arrayBuffer());if(!q){toast("That isn't a Power Tax questionnaire.",true);return}
+    if(q.returnId&&q.returnId!==r.id&&!confirm(`This questionnaire was made for a different return (${q.year||""}). Read it into this one anyway?`))return;
+    const res=ptApplyQuestionnaire(r,q,f.name);put("returns",r.id,r,{now:true});toast(`Questionnaire read: ${res.done.length} organizer item${res.done.length===1?"":"s"}${res.filled.length?`, ${res.filled.length} personal detail${res.filled.length===1?"":"s"} filled`:""}${res.diff.length?`, ${res.diff.length} to check (Alerts)`:""}.`);render()}
+  catch(err){toast(err.message||String(err),true)}});
 </script>
 
 </body></html>
