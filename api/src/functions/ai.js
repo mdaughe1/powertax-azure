@@ -3,6 +3,7 @@ const Anthropic = require("@anthropic-ai/sdk").default || require("@anthropic-ai
 const store = require("../lib/store");
 const blobs = require("../lib/blobs");
 const { context, json, wrap, HttpError } = require("../lib/auth");
+const usage = require("../lib/usage");
 
 // AI document reading runs as a background job so one document may take up to 5 minutes:
 //   POST /api/ai            -> 202 { jobId }          (job input saved to Blob Storage, job id put on the "ai-jobs" queue)
@@ -31,6 +32,7 @@ app.http("aiStart", { methods: ["POST"], authLevel: "anonymous", route: "ai", ex
   const c = await context(req);
   if (!c.can("ai.use")) throw new HttpError(403, "Your role can't use AI document analysis.");
   if (!process.env.ANTHROPIC_API_KEY) throw new HttpError(503, "AI isn't configured. Add ANTHROPIC_API_KEY to the Function App's settings.");
+  try { await usage.requireCredits(); } catch (e) { throw new HttpError(e.status || 503, e.message); } // Power Firm prepaid credits
   const body = await req.json().catch(() => ({}));
   const prompt = String(body.prompt || ""); if (!prompt) throw new HttpError(400, "Nothing to analyze.");
   if (Buffer.byteLength(prompt) > LIMITS.maxPromptBytes) throw new HttpError(413, "The document text is too long. Split it into smaller files.");
@@ -67,16 +69,17 @@ if (USE_QUEUE) app.storageQueue("aiWorker", { queueName: "ai-jobs", connection: 
 } });
 
 // One Claude call; used directly (sync) and by background jobs.
-async function callClaude({ prompt, images }, timeoutMs, onAbort) {
+async function callClaude({ prompt, images, pdfs }, timeoutMs, onAbort) {
   client = client || new Anthropic({ timeout: TIME_LIMIT_MS, maxRetries: 0 });
-  const content = [...(images || []).map((i) => ({ type: "image", source: { type: "base64", media_type: i.type, data: i.data } })), { type: "text", text: prompt }];
+  const content = [...(pdfs || []).map((d) => ({ type: "document", source: { type: "base64", media_type: "application/pdf", data: d } })),
+    ...(images || []).map((i) => ({ type: "image", source: { type: "base64", media_type: i.type, data: i.data } })), { type: "text", text: prompt }];
   const stream = client.beta.messages.stream({
     model: MODEL, max_tokens: 32000, output_config: { effort: EFFORT },
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
     messages: [{ role: "user", content }],
   }, { timeout: timeoutMs });
   const timer = setTimeout(() => { onAbort?.(); stream.abort(); }, timeoutMs);
-  try { return await stream.finalMessage(); } finally { clearTimeout(timer); }
+  try { const m = await stream.finalMessage(); usage.recordAi(m).catch(() => {}); return m; } finally { clearTimeout(timer); }
 }
 function aiError(e, timedOut, limitMs) {
   const isA = (C) => typeof C === "function" && e instanceof C;
@@ -107,4 +110,4 @@ async function runJob(id, ctx) {
     await finish({ status: "error", error: aiError(e, timedOut, TIME_LIMIT_MS).msg });
   } finally { blobs.remove(`ai-jobs/${id}.json`).catch(() => {}); }
 }
-module.exports = { runJob };
+module.exports = { runJob, callClaude };
