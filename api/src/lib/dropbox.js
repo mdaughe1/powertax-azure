@@ -92,4 +92,4 @@ async function listAll(path) {
 }
 async function del(path) { try { await api("/2/files/delete_v2", { path }); } catch (e) { if (!notFound(e)) throw e; } }
 
-module.exports = { configured, connection, saveConnection, forget, authorizeUrl, exchange, upload, download, listAll, del, notFound };
+module.exports = { configured, connection, saveConnection, forget, authorizeUrl, exchange, upload, download, listAll, del, notFound, api, accessToken };

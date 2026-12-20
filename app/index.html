@@ -4348,6 +4348,118 @@ document.addEventListener("change",async e=>{const t=e.target;if(!t.matches?.("[
     if(q.returnId&&q.returnId!==r.id&&!confirm(`This questionnaire was made for a different return (${q.year||""}). Read it into this one anyway?`))return;
     const res=ptApplyQuestionnaire(r,q,f.name);put("returns",r.id,r,{now:true});toast(`Questionnaire read: ${res.done.length} organizer item${res.done.length===1?"":"s"}${res.filled.length?`, ${res.filled.length} personal detail${res.filled.length===1?"":"s"} filled`:""}${res.diff.length?`, ${res.diff.length} to check (Alerts)`:""}.`);render()}
   catch(err){toast(err.message||String(err),true)}});
+// ===================== CLIENT CONNECTION: MICROSOFT TEAMS, DROPBOX, GOOGLE DRIVE OR ZOHO WORKDRIVE =====================
+// The firm's Azure site keeps each client's shared folder on the platform an administrator chooses (Administrator › Firm ›
+// Client connection; api: workspace.js, lib/drives.js). With Dropbox / Google Drive / Zoho WorkDrive:
+//  · each client gets a folder in the firm's account, shared with the client's email address (m365 tool client_folder),
+//    with the same Power Tax › <year> › sections / Client uploads / 10 From your preparer layout as in Teams;
+//  · sync, the nightly scan, the questionnaire and locking work on those folders (the same file tools, file:///<platform>/<id>);
+//  · listings are emailed from the firm's Microsoft 365 mailbox, with upload instructions, and a "Still needed" file is kept
+//    in the client's folder; email replies and the marked-up file update the organizer.
+// In this copy (claude.ai) and when the firm uses Teams, nothing here changes the page.
+UI.ws=UI.ws||{};
+const WS_NAMES={teams:"Microsoft Teams",dropbox:"Dropbox",google:"Google Drive",zoho:"Zoho WorkDrive"};
+const WS_OPTS=[["teams","Each client has a Teams channel; their files are in its Files tab. Listings are posted in the channel."],
+  ["dropbox","Each client gets a shared folder in the firm's Dropbox. Listings are emailed with upload instructions."],
+  ["google","Each client gets a shared folder in the firm's Google Drive. Listings are emailed with upload instructions."],
+  ["zoho","Each client gets a shared folder in the firm's Zoho WorkDrive. Listings are emailed with upload instructions."]];
+async function wsLoad(){if(!AZ.on||UI.ws.loading)return;UI.ws.loading=true;try{UI.ws.s=await azFetch("/api/workspace");UI.ws.err=""}catch(e){UI.ws.err=e.message}UI.ws.loading=false;render()}
+const wsPlat=()=>AZ.on&&UI.ws.s&&UI.ws.s.platform&&UI.ws.s.platform!=="teams"?UI.ws.s.platform:null; // Dropbox / Google / Zoho, or null for Teams
+const wsLabel=()=>WS_NAMES[wsPlat()]||"Teams";
+// a client is on another platform when their folder is there (clients set up earlier stay where they are)
+const wsOf=c=>(c?.folder?.platform&&c.folder.platform!=="teams")?c.folder.platform:(c?.pt?.driveId&&WS_NAMES[c.pt.driveId]&&c.pt.driveId!=="teams")?c.pt.driveId:(!c?.team?.channelId&&wsPlat())||null;
+const wsSwap=(h,P)=>{const L=WS_NAMES[P];return String(h).replace(/ ?Add the channel's Teams Workflow link[^.]*\./g,"").replace(/replies to the listing in Teams/g,"replies to the listing email and the Still needed file").replace(/the client's Teams channel/g,"the client by email").replace(/client's Teams channel/g,`client's ${L} folder`).replace(/Send listing to Teams now/g,"Email listing now")
+  .replace(/Teams Workflow link[^<]*/g,"").replace(/Microsoft Teams/g,"\u0000MT\u0000").replace(/\bin Teams\b/g,`in ${L}`).replace(/\bTeams\b/g,L).replace(/\u0000MT\u0000/g,"Microsoft Teams")};
+
+// ---------- the client's folder: made and shared by the server ----------
+const _ptChannelFolder30=ptChannelFolder;ptChannelFolder=async function(c){const P=wsOf(c);if(!P)return _ptChannelFolder30(c);
+  if(c.folder?.uri&&c.folder.platform===P)return c.folder;
+  const f=objs(await m365("client_folder",{clientId:c.id}))[0];if(!f?.uri)throw new Error(`Couldn't make the client's ${WS_NAMES[P]} folder.`);
+  c.folder={...f};delete c.folder.problems;put("clients",c.id,c,{now:true});if(f.problems?.length)toast("Folder made, but not shared with: "+f.problems.join("; "),true);return c.folder};
+async function wsMakeFolder(c,emails){const P=wsOf(c)||wsPlat();UI.ws.busy=true;render();
+  try{if(emails!=null&&emails!==c.email){c.email=emails;put("clients",c.id,c,{now:true})}
+    const f=objs(await m365("client_folder",{clientId:c.id,email:emails||c.email||""}))[0];c.folder={...f};delete c.folder.problems;put("clients",c.id,c,{now:true});
+    try{audit(`${WS_NAMES[P]} folder shared`,`${c.name}: ${(f.sharedWith||[]).join(", ")||"not shared yet"}`)}catch{}
+    toast(f.problems?.length?`Folder ready, but not shared with: ${f.problems.join("; ")}`:(f.sharedWith||[]).length?`Folder shared with ${(f.sharedWith||[]).join(", ")}.`:`Folder made in ${WS_NAMES[P]}. Add the client's email to share it.`,!!f.problems?.length)}
+  catch(e){toast(e.code?mcpErr(e):(e.message||String(e)),true)}UI.ws.busy=false;render()}
+function wsClientPanel(r){const c=clientOf(r);const P=wsOf(c);const L=WS_NAMES[P];const f=c.folder?.platform===P?c.folder:null;const ok=can("clients.edit")||can("admin.clients");const s=UI.ws.s||{};
+  return`<div class="panel" style="margin-bottom:14px"><div class="spread"><div><h2 style="margin:0">Client's ${esc(L)} folder</h2>
+    <div class="small muted">${f?`📁 ${esc(f.label||f.name)}${(f.sharedWith||[]).length?` · shared with ${esc(f.sharedWith.join(", "))}`:" · <b>not shared yet</b>"}`:`Power Tax makes a folder for ${esc(c.name)} in the firm's ${esc(L)}${s.root?` (${esc(s.root)})`:""} and shares it with the client so they can upload documents.`}</div></div>
+    <div class="row">${f?.webUrl?`<a class="btn sm" href="${esc(f.webUrl)}" target="_blank" rel="noopener">Open folder ↗</a>`:""}${f?`<button class="btn sm" data-act="tab" data-v="docs">Open file tree</button>`:""}</div></div>
+   <div class="row" style="margin-top:10px;flex-wrap:nowrap;gap:8px"><input type="text" id="ws_email" value="${esc(c.email||"")}" placeholder="client@example.com, spouse@example.com" ${ok?"":"disabled"} aria-label="Client email addresses">
+    <button class="btn ${f?"":"primary"}" data-act="wsfolder" ${ok&&!UI.ws.busy?"":"disabled"}>${UI.ws.busy?"Working…":f?"Share with these addresses":"Create & share folder"}</button></div>
+   <p class="small muted" style="margin:6px 0 0">${esc(L)} sends the client an invitation. Listings, reminders and thank-yous are emailed to these addresses${s.mail?.configured?"":" once an administrator sets the client mailbox (Administrator › Firm › Client connection)"}; the client can upload to <b>Power Tax › ${r.year} › Client uploads</b> or reply to the email.</p></div>`}
+
+// ---------- Organizer: shared-folder panel instead of the Teams channel / Teams folder panels ----------
+const _vOrganizer30=vOrganizer;vOrganizer=function(){let h=_vOrganizer30();const r=cur();if(!r)return h;const c=clientOf(r);const P=wsOf(c);if(!P)return h;
+  const a=h.indexOf('<div class="grid2" style="margin-bottom:14px">');
+  if(a>=0){const ends=['<div class="note" style="margin-bottom:12px">🔒','<div class="panel" style="margin-bottom:14px"><div class="spread"><div><h2 style="margin:0">Updated listings','<div class="panel" style="margin-bottom:14px"><h2>Documents requested</h2>'].map(m=>h.indexOf(m,a)).filter(i=>i>a);
+    const b=Math.min(...ends);if(isFinite(b))h=h.slice(0,a)+wsClientPanel(r)+h.slice(b)}
+  h=h.replace(/<button class="btn primary" data-act="orgpost"[^>]*>[^<]*<\/button>/,"").replace(/data-act="orgsave" [^>]*>Save to Teams folder/,`data-act="orgsave" ${c.folder?.uri?"":"disabled"}>Save to client folder`);
+  return wsSwap(h,P).replace(/Replies from \S+( \S+)?<\/h2>/,"Client replies</h2>").replace(/The client answers by replying to the listing in their [^.]*\./,"The client answers by replying to the listing email, or by filling in the Still needed file and uploading it to Client uploads.").replace(/open in \S+( \S+)? ↗/g,"open ↗")};
+const _orgRemindPanel30=orgRemindPanel;orgRemindPanel=function(r){const h=_orgRemindPanel30(r);const c=clientOf(r);const P=wsOf(c);if(!P)return h;
+  return h.replace(/ ?Add the channel's Teams Workflow link[^.]*\./,"").replace(/(data-act="orglistsend") [^>]*>/,`$1 ${c.folder?.uri&&can("teams.post")?"":"disabled"}>`).replace(/Send an updated listing to [^<]*every/,"Email an updated listing to the client (and refresh the Still needed file in their folder) every")};
+const _orgListingHTML30=orgListingHTML;orgListingHTML=function(r){const h=_orgListingHTML30(r);const c=clientOf(r);const P=wsOf(c);if(!P)return h;
+  return h.replace(/to the <b>Files<\/b> tab of this channel/,`to your shared ${WS_NAMES[P]} folder`).replace(/Or reply to this post/,"Or reply to our email")};
+const _orgSendListing30=orgSendListing;orgSendListing=async function(r,opts={}){const c=clientOf(r);if(!wsOf(c))return _orgSendListing30(r,opts);if(r.locked){toast("The tax year is locked.",true);return false}
+  try{const j=await azFetch("/api/listing/"+encodeURIComponent(r.id),{method:"POST"});if(j.organizer)r.organizer={...(r.organizer||{}),...j.organizer,remind:j.organizer.remind};
+    try{audit("Organizer listing sent",`${c.name} ${r.year}: ${(j.done||[]).join("; ")}`)}catch{}if(!opts.auto)toast("Listing "+(j.done||[]).join(", ")+".");render();return true}
+  catch(e){toast(e.message||String(e),true);return false}};
+// Documents & AI: the folder panel and its buttons
+const _ptPanel30=ptPanel;ptPanel=function(r){const h=_ptPanel30(r);const c=clientOf(r);const P=wsOf(c);if(!P)return h;
+  return wsSwap(h.replace(/No Teams channel connected/,"No client folder yet").replace(/<button class="btn sm primary" data-act="tab" data-v="organizer">Connect Teams channel…<\/button>/,`<button class="btn sm primary" data-act="tab" data-v="organizer">Create client folder…</button>`)
+    .replace(/kept in Teams only/,"kept in the client's folder only"),P).replace(/<div class="small muted">([^<]*)<\/div>/,(m,t)=>c.folder?.label?`<div class="small muted">${esc(c.folder.label)}</div>`:m)};
+
+// ---------- Administrator › Firm › Client connection ----------
+function wsPanel(){const ok=can("admin.firm");const s=UI.ws.s;if(AZ.on&&!s&&!UI.ws.loading&&!UI.ws.err)setTimeout(wsLoad,0);
+  if(!AZ.on)return`<div class="panel" style="margin-top:14px"><h2>Client connection</h2><p class="small muted">Microsoft Teams is used in this copy. Dropbox, Google Drive and Zoho WorkDrive client folders are chosen on the firm's Azure site.</p></div>`;
+  if(!s)return`<div class="panel" style="margin-top:14px"><h2>Client connection</h2><p class="small ${UI.ws.err?"bad":"muted"}">${esc(UI.ws.err||"Loading…")}</p></div>`;
+  const pick=UI.ws.pick||s.platform;const P=s.platforms||{};const pp=P[pick]||{};
+  const opts=WS_OPTS.map(([k,t])=>{const x=P[k]||{};return`<label class="row" style="align-items:flex-start;gap:8px;margin:6px 0"><input type="radio" name="ws_pick" value="${k}" data-wspick ${pick===k?"checked":""} ${ok?"":"disabled"}>
+    <span><b>${WS_NAMES[k]}</b>${s.platform===k?' <span class="pill">in use</span>':""} <span class="small ${x.connected?"good":"muted"}">${x.connected?"✓ connected"+(x.email&&k!=="teams"?" as "+esc(x.email):""):x.configured?"not connected":"not set up"}</span><br><span class="small muted">${t}</span></span></label>`}).join("");
+  const script={teams:"setup-teams.sh",dropbox:"connect-dropbox.sh",google:"connect-google.sh",zoho:"connect-zoho.sh"}[pick];
+  const conn=pick==="teams"?(pp.connected?`<p class="small">Microsoft 365 is set up for this site.</p>`:`<p class="small" style="color:var(--warn,#a15c00)">Run <code>bash scripts/setup-teams.sh</code> in Azure Cloud Shell first.</p>`)
+    :!pp.configured?`<p class="small" style="color:var(--warn,#a15c00)">${WS_NAMES[pick]} isn't set up on this site yet. In Azure Cloud Shell run <code>bash scripts/${script}</code> – it explains the app to create and the redirect address to give it – then come back here.</p>`
+    :pp.connected?`<p class="small">Connected to ${WS_NAMES[pick]} as <b>${esc(pp.email||pp.name||"")}</b>${pp.at?` on ${new Date(pp.at).toLocaleDateString()}`:""}. <button class="btn sm" data-act="wsdisc" data-v="${pick}" ${ok?"":"disabled"}>Disconnect</button></p>`
+    :`<p class="small">Not connected yet. <button class="btn sm primary" data-act="wsconn" data-v="${pick}" ${ok?"":"disabled"}>Connect ${WS_NAMES[pick]}</button><br><span class="muted">Sign in with the firm's ${WS_NAMES[pick]} account – client folders are made and shared from it.</span></p>`;
+  const other=pick!=="teams";
+  return`<div class="panel" style="margin-top:14px" id="ws_panel"><h2>Client connection</h2>
+   <p class="small" style="margin-top:0">Where each client's shared folder lives, and how listings and replies reach them. Clients already set up keep their folders; new client folders go to the platform in use.</p>
+   ${opts}${conn}
+   ${other?`<div class="fields" style="margin-top:6px"><label class="f"><span>Folder for client folders</span><input type="text" id="ws_root" value="${esc(s.root||"Power Tax Clients")}" ${ok?"":"disabled"}></label>
+     ${pick!=="dropbox"?`<label class="f"><span>…or the ID of an existing ${WS_NAMES[pick]} folder <span class="muted">(optional)</span></span><input type="text" id="ws_rootid" value="${esc(s.rootId||"")}" placeholder="from the folder's web address" ${ok?"":"disabled"}></label>`:""}</div>`:""}
+   <div class="fields" style="margin-top:6px"><label class="f"><span>Client mailbox – listings are emailed from it and replies read from it${other?"":" (optional with Teams)"}</span><input type="email" id="ws_mail" value="${esc(s.mailFrom||"")}" placeholder="tax@yourfirm.com" ${ok?"":"disabled"}></label></div>
+   <p class="small muted" style="margin:4px 0 0">${s.mail?.configured?"✓ Email is ready.":"Needs a Microsoft 365 mailbox and the Mail.Send / Mail.Read permissions (run scripts/setup-teams.sh again)."} Replies to listings are read every hour; attachments are filed in the client's Client uploads folder.</p>
+   <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-act="wssave" ${ok&&(pick==="teams"?pp.connected:pp.connected)?"":"disabled"}>Save</button>
+    <button class="btn" data-act="wstest" ${ok&&s.mailFrom?"":"disabled"}>Send test email</button></div></div>`}
+const _aFirm30=aFirm;aFirm=function(){const h=_aFirm30();const P=wsPlat();return(P?wsSwap(h.replace(/Scan every client's Teams channel at midnight/,`Scan every client's ${WS_NAMES[P]} folder at midnight`).replace(/Post an updated document listing to each client's Teams channel/,"Email an updated document listing to each client"),P):h)+wsPanel()};
+
+// sidebar: "Open Teams channel" / "Link Teams channel…" become the client's folder
+const _render30=render;render=function(){_render30();try{if(AZ.on&&AUTH.signedIn&&!UI.ws.s&&!UI.ws.loading&&!UI.ws.err&&termsAccepted?.())wsLoad();
+  if(wsPlat())document.querySelectorAll("#tabs button,#tabs a").forEach(el=>{if(el.textContent.trim()==="Organizer & Teams")el.textContent="Organizer & client folder"});
+  const r=UI.retId&&S.returns[UI.retId];const c=r&&clientOf(r);const P=c&&wsOf(c);if(!P)return;const rail=$("#rail");if(!rail)return;
+  rail.querySelectorAll("a,button").forEach(el=>{if(/Teams channel/.test(el.textContent)){const f=c.folder?.platform===P&&c.folder.webUrl;
+    if(f){const a=document.createElement("a");a.className="btn sm";a.style.cssText=el.style.cssText||"margin:4px 9px;justify-content:center";a.href=f;a.target="_blank";a.rel="noopener";a.textContent=`Open ${WS_NAMES[P]} folder ↗`;el.replaceWith(a)}
+    else{el.textContent="Create client folder…";el.dataset.act="tab";el.dataset.v="organizer"}}})}catch{}};
+
+// back from Google / Zoho
+(function(){try{const q=new URLSearchParams(location.search).get("workspace");if(q==null)return;history.replaceState(null,"",location.pathname);UI.tab="admin";UI.adm="firm";
+  const m=/^(google|zoho|dropbox)-connected$/.exec(q);if(m)UI.ws.pick=m[1];
+  setTimeout(()=>{if(m)toast(`${WS_NAMES[m[1]]} connected. Click Save to use it for client folders.`);else toast(q,true);wsLoad()},400)}catch{}})();
+// Dropbox signs in through File storage's route; come back to this panel too
+(function(){try{if(new URLSearchParams(location.search).get("storage")==="dropbox-connected")setTimeout(wsLoad,600)}catch{}})();
+
+document.addEventListener("change",e=>{const t=e.target;if(t.matches?.("[data-wspick]")){UI.ws.pick=t.value;render()}});
+document.addEventListener("click",async e=>{const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;if(!/^ws/.test(a))return;
+  if(a==="wsconn")location.href=`/api/workspace/${el.dataset.v}/start`;
+  else if(a==="wsdisc"){const p=el.dataset.v;if(!confirm(`Disconnect ${WS_NAMES[p]}? Sync, listings and the nightly scan stop for clients whose folders are there (the folders stay in ${WS_NAMES[p]}).`))return;
+    try{UI.ws.s=await azFetch(`/api/workspace/${p}/disconnect`,{method:"POST",body:JSON.stringify({confirm:true})});toast(`${WS_NAMES[p]} disconnected.`);render()}catch(err){toast(err.message,true)}}
+  else if(a==="wssave"){const pick=UI.ws.pick||UI.ws.s.platform;const body={platform:pick,mailFrom:$("#ws_mail")?.value||""};if($("#ws_root"))body.root=$("#ws_root").value;if($("#ws_rootid"))body.rootId=$("#ws_rootid").value;el.disabled=true;
+    try{UI.ws.s=await azFetch("/api/workspace",{method:"POST",body:JSON.stringify(body)});UI.ws.pick=null;toast(pick==="teams"?"Clients are connected through Microsoft Teams.":`New client folders will be made in ${WS_NAMES[pick]}; listings are emailed.`);render()}catch(err){el.disabled=false;toast(err.message,true)}}
+  else if(a==="wstest"){el.disabled=true;try{const j=await azFetch("/api/workspace/test-email",{method:"POST",body:JSON.stringify({to:AZ.me?.email||""})});toast(`Test email sent from ${j.from} to ${j.to.join(", ")}.`)}catch(err){toast(err.message,true)}el.disabled=false}
+  else if(a==="wsfolder"){const r=cur();if(!r)return;await wsMakeFolder(clientOf(r),($("#ws_email")?.value||"").trim())}});
+// messages about the current client's folder name the platform
+const _toast30=toast;toast=function(m,...a){try{const r=cur();const P=r&&wsOf(clientOf(r));if(P&&typeof m==="string")m=wsSwap(m,P)}catch{}return _toast30(m,...a)};
 </script>
 
 </body></html>

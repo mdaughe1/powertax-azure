@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Turn on Teams & SharePoint sync for a Power Tax site: creates an app registration in the Microsoft 365 tenant you're
-# signed in to, gives it read access to Teams and read/write access to files, grants admin consent, and stores its
+# Turn on Teams & SharePoint sync (and client email) for a Power Tax site: creates an app registration in the Microsoft 365 tenant you're
+# signed in to, gives it read access to Teams, read/write access to files and send/read access to mail, grants admin consent, and stores its
 # credentials in the site's Function App settings (GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET).
 # Run by a Microsoft 365 Global Administrator of the tenant whose Teams the site should use:
 #   bash scripts/setup-teams.sh                       (the firm's own site, rg-powertax)
@@ -20,6 +20,11 @@ ROLES="2280dda6-0bfd-44ee-a2f4-cb867cfc4c1e 59a6b24b-4225-4393-8165-ebaec5f55d7a
 # and ChannelMessage.Read.All, so Power Tax can read the client's replies to the organizer listing
 CMR=$(az ad sp show --id $GRAPH --query "appRoles[?value=='ChannelMessage.Read.All'].id | [0]" -o tsv)
 [ -n "$CMR" ] && ROLES="$ROLES $CMR"
+# and Mail.Send + Mail.Read, so listings can be emailed from the firm's client mailbox and the replies read back
+# (limit the app to that one mailbox with an Exchange application access policy – README › Client connection)
+for P in Mail.Send Mail.Read; do
+  ID=$(az ad sp show --id $GRAPH --query "appRoles[?value=='$P'].id | [0]" -o tsv); [ -n "$ID" ] && ROLES="$ROLES $ID"
+done
 for R in $ROLES; do az ad app permission add --id "$APPID" --api $GRAPH --api-permissions "$R=Role" -o none 2>/dev/null || true; done
 SP=$(az ad sp show --id "$APPID" --query id -o tsv); GSP=$(az ad sp show --id $GRAPH --query id -o tsv)
 for R in $ROLES; do

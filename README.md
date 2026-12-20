@@ -86,6 +86,43 @@ moves the file to the right section folder.
   client's Teams folder and Read completed… buttons.
 - **Listings list only what is still outstanding** ("<year> tax documents – still needed"), with upload instructions.
 
+## Client connection: Microsoft Teams, Dropbox, Google Drive or Zoho WorkDrive
+
+Administrator › Firm › **Client connection** chooses where each client's shared folder lives. Clients already set up keep their
+folders; new client folders go to the platform in use. Everything above (Client uploads, permanent records, the questionnaire,
+outstanding-only listings, replies, the nightly scan, locking) works on all four.
+
+| | Teams | Dropbox / Google Drive / Zoho WorkDrive |
+|---|---|---|
+| Client folder | The Files tab of the client's channel | `<firm folder>/<Client name>`, made and shared with the client's email from the Organizer (Client's … folder › Create & share folder) |
+| Listing | Posted in the channel (Teams Workflow link) | Emailed from the client mailbox with step-by-step upload instructions and a link to Client uploads, the questionnaire attached (without personal details), and `<year> Still needed.txt` in 10 From your preparer |
+| Client answers | Reply to the post | Reply to the email (attachments are saved to Client uploads), or type after "Your answer:" in the Still needed file and upload it |
+| Lock | Retention label | Dropbox file locks (plans with file locking) · Google read-only restriction · Zoho: locked in Power Tax only |
+
+Set up once per firm, in Azure Cloud Shell:
+
+```bash
+bash scripts/setup-teams.sh        # Microsoft 365 – also adds Mail.Send and Mail.Read for client email
+bash scripts/connect-dropbox.sh    # Dropbox app (add sharing.read and sharing.write; Full Dropbox recommended)
+bash scripts/connect-google.sh     # Google OAuth client with the Drive API
+bash scripts/connect-zoho.sh       # Zoho API console "Server-based application"
+```
+
+Then in Administrator › Firm › Client connection: **Connect** the platform (sign in with the firm's account), enter the
+**client mailbox** (e.g. tax@yourfirm.com), **Send test email**, and **Save**.
+
+Limit the Power Tax app registration to that one mailbox (Exchange Online PowerShell, once):
+
+```powershell
+New-ApplicationAccessPolicy -AppId <GRAPH_CLIENT_ID> -PolicyScopeGroupId tax@yourfirm.com -AccessRight RestrictAccess -Description "Power Tax client mailbox"
+```
+
+Notes: Google Drive needs the full `drive` scope (clients upload into folders the firm owns); keep the OAuth consent screen
+"Internal" for Google Workspace or add the firm account as a test user. Zoho WorkDrive's sharing role is `ZOHO_EDITOR_ROLE`
+(default 3) – if clients can't upload, check the role id in Zoho's WorkDrive API documentation (Permissions) and set it in the
+Function App settings. Word and PowerPoint files outside Microsoft 365 are read by name only (spreadsheets, PDFs, images and text
+are read in full). Emails are matched to clients by the address they come from (client record, taxpayer and spouse email).
+
 ## Locking a tax year (Teams files read only)
 Locking a year in Power Tax makes the return, organizer and documents read only and stops sync, the scan and listings.
 The client's Teams files for that year are made read only with a Microsoft 365 **retention label** that marks items as a
