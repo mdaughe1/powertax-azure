@@ -2,6 +2,7 @@
 const store = require("./store");
 const { DEFAULT_ROLES, LEGACY, PII_KEYS } = require("./perms");
 const portal = require("./portal");
+const { TERMS_VERSION } = require("./terms");
 
 function principalOf(req) {
   const h = req.headers.get("x-ms-client-principal");
@@ -52,7 +53,9 @@ async function context(req) {
   const canSeeClient = (c) => { if (!c) return false; if (full) return true; if (!active) return false; if (assigned(c.id) || (me.clientIds || []).includes(c.id)) return true; if (c.restricted) return can("clients.restricted") && can("files.viewAll"); return can("files.viewAll"); };
   const clientById = Object.fromEntries(clients.map((c) => [c.id, c]));
   const canSeeReturn = (r) => { if (!r) return false; if (full) return true; if (!active) return false; return r.preparerId === me.id || r.reviewerId === me.id || canSeeClient(clientById[r.clientId]); };
-  return { principal, email, me, role, owner, full, active, can, canSeeClient, canSeeReturn, users, roles, clients, returns, clientById };
+  const person = (await store.get("people", principal.userId))?.data || null;
+  const termsOk = person?.terms?.version === TERMS_VERSION;
+  return { principal, email, me, role, owner, full, active, can, canSeeClient, canSeeReturn, users, roles, clients, returns, clientById, person, termsOk };
 }
 const mask = (v) => { const s = String(v ?? ""); return s ? "•••" + s.replace(/\W/g, "").slice(-4) : s; };
 const isMasked = (v) => typeof v === "string" && v.startsWith("•••");
@@ -68,6 +71,7 @@ function restoreReturnPII(next, old) {
   ["eic_c1_ssn", "eic_c2_ssn", "eic_c3_ssn"].forEach((k) => { if (isMasked(d[k])) d[k] = o[k]; });
   next.data = d; return next;
 }
+function needTerms(c) { if (!c.termsOk) throw new HttpError(403, "Accept the Power Tax Terms of Service first (sign in again to see them)."); }
 function json(status, body) { return { status, jsonBody: body, headers: { "Cache-Control": "no-store" } }; }
 function wrap(fn) { return async (req, ctx) => { try { return await fn(req, ctx); } catch (e) { if (e instanceof HttpError) return json(e.status, { error: e.message }); ctx.error?.(e); return json(500, { error: "Server error: " + (e.message || e) }); } }; }
-module.exports = { principalOf, context, HttpError, mask, isMasked, maskReturn, maskClient, restoreReturnPII, json, wrap };
+module.exports = { needTerms, principalOf, context, HttpError, mask, isMasked, maskReturn, maskClient, restoreReturnPII, json, wrap };

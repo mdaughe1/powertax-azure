@@ -1,6 +1,6 @@
 const { app } = require("@azure/functions");
 const graph = require("../lib/graph");
-const { context, json, wrap, HttpError } = require("../lib/auth");
+const { context, json, wrap, HttpError, needTerms } = require("../lib/auth");
 
 // POST /api/m365/{tool}: the same Microsoft 365 operations the page uses in claude.ai, served from Azure with Microsoft Graph.
 const enc = encodeURIComponent;
@@ -92,7 +92,7 @@ const TOOLS = {
 };
 
 app.http("m365", { methods: ["POST"], authLevel: "anonymous", route: "m365/{tool}", handler: wrap(async (req) => {
-  const c = await context(req);
+  const c = await context(req); needTerms(c);
   if (!graph.configured()) throw new HttpError(503, "Teams sync isn't set up on this server yet. An administrator needs to run scripts/setup-teams.sh.");
   const fn = TOOLS[req.params.tool]; if (!fn) throw new HttpError(404, "Unknown Microsoft 365 action.");
   const input = await req.json().catch(() => ({}));

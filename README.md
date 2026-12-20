@@ -70,10 +70,39 @@ the file's details pane.
 tenant with `az login --tenant …`) creates the app registration, grants it Teams read and file read/write permissions with
 admin consent, and stores its credentials in the site's Function App settings.
 
-## Power Books / Power Audit
-`bash scripts/connect-books.sh` creates the shared keys that let Power Tax read trial balances from Power Books and
-engagement financials from Power Audit (read only).
+## Power Books, Power Audit, Power Sales and Power Time
+`bash scripts/connect-books.sh` creates the shared keys that let Power Tax
+- read trial balances from Power Books and engagement financials from Power Audit (read only);
+- look up Power Sales orders (budgeted hours and fee) for the time budget on a return — firm site only;
+- send time recorded on a return to Power Time (Power Firm client apps, `mldc-power-apps`) for the firm's Power Firm account.
+It asks for the firm's Power Firm account code if the site doesn't already have `PORTAL_ACCOUNT`. Keys are never printed.
+Power Sales needs its `/api/integrations/power-tax/orders` route and Power Time its `/integrations/power-tax/time`
+route (both in their own repositories).
+
+## Terms of Service
+Every administrator and user accepts the current terms (Circular 230, IRC §§7216/6713, the FTC Safeguards Rule and
+Publication 4557, §6695(g), HIPAA business-associate terms, AI review, records) before seeing any client data. The server
+stamps name, time, email and IP and writes an activity entry. Changing `TERMS_VERSION` (app setting and the page) asks
+everyone again. Firm policies can be added in Administrator › Firm › Terms of Service.
+
+## Engagement time and budget
+Each return has Time & budget (client tax menu › Engagement, or the ⏱ Time chip in the header): a start/stop clock,
+manual entries, and budgeted vs actual hours from the attached Power Sales order. Time is posted to Power Time
+automatically unless turned off in Administrator › Firm › Time. Alerts warn at 80% and over budget.
+
+## File storage: Azure or the firm's own Dropbox
+Client documents are kept in the site's Azure storage unless an administrator chooses Dropbox (asked once at first
+administrator sign-in, and any time in Administrator › Firm › File storage). Google Drive and Zoho WorkDrive are listed
+as coming later.
+1. Make a Dropbox app (dropbox.com/developers/apps → Scoped access → App folder; permissions files.metadata.read/write,
+   files.content.read/write, account_info.read).
+2. `bash scripts/connect-dropbox.sh` (or `RG=rg-pt-<name> …`): prints the Redirect URI to add to the Dropbox app and
+   stores the app key and secret (typed hidden) in the Function App settings.
+3. In Power Tax: Administrator › Firm › File storage › Dropbox › Connect Dropbox, sign in to Dropbox, then Save.
+New documents go to `/Power Tax/<client>/<year> <form>/`. Earlier documents keep opening from Azure, or click
+"Move … earlier documents to Dropbox". The Dropbox connection is kept encrypted on the server; documents in Dropbox are
+not counted as Power Firm file storage. AI working files and IRS form templates always stay in Azure.
 
 ## Testing locally
-`cd api && npm ci && cd .. && FAKE_AI=1 FAKE_GRAPH=1 FAKE_PORTAL=1 PORT=4391 node test/server.js`, then open
+`cd api && npm ci && cd .. && FAKE_AI=1 FAKE_GRAPH=1 FAKE_PORTAL=1 FAKE_SALES=1 FAKE_DROPBOX=1 PORT=4391 node test/server.js`, then open
 http://localhost:4391 (sign in through the fake portal with `/api/portal/signin?pp_token=owner%40client.test`).
