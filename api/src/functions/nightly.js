@@ -5,6 +5,10 @@
 //     against the organizer's document requests with a date stamp. "00 Permanent information" is never touched.
 //  2. Every 4 days an updated listing (documents still needed, questions to answer, files received) is posted to the
 //     client's channel, until an administrator turns it off or the tax year is locked.
+//  3. Every hour, the client's replies to the listing in Teams are read: answers to the numbered questions (Q1, Q2 …) and
+//     responses to the numbered document requests (D1, D2 …) update the organizer and are checked off with a date stamp;
+//     files attached to a reply are filed (step 1) and linked to the request they answer. A short thank-you is posted.
+//     Needs the Graph application permission ChannelMessage.Read.All (scripts/setup-teams.sh).
 // Locked tax years are skipped. Firm switches (Administrator › Firm): scanNightly, orgRemind.
 //   POST /api/lock {returnId, lock}  locks / unlocks the year's Teams files (retention label, see lockLabel below)
 //   POST /api/nightly                runs the nightly work now (administrators)
@@ -12,6 +16,7 @@ const { app } = require("@azure/functions");
 const store = require("../lib/store");
 const graph = require("../lib/graph");
 const usage = require("../lib/usage");
+const replies = require("../lib/replies");
 const { context, json, wrap, HttpError, needTerms } = require("../lib/auth");
 const enc = encodeURIComponent;
 const PERM = /^00 permanent information$/i, OUT = /^10 from your preparer$/i;
@@ -58,7 +63,7 @@ function guessSection(sections, name) {
 }
 
 // ---------- 1. scan one client ----------
-async function scanClient(c, rets, firm, log) {
+async function scanClient(c, rets, firm, log, hints = {}) {
   const pt = c.pt; if (!pt?.driveId || !pt.root?.itemId) return;
   const d = pt.driveId;
   const open = rets.filter((r) => !r.locked && pt.years?.[String(r.year)]).sort((a, b) => b.year - a.year);
@@ -77,6 +82,7 @@ async function scanClient(c, rets, firm, log) {
   const changed = new Set();
   const ai = !!process.env.ANTHROPIC_API_KEY && firm.ptAutoAI !== false && await usage.requireCredits().then(() => true, () => false);
   for (const job of [...loose.map((x) => ({ ...x, move: true })), ...placed]) {
+    const h = hints[String(job.it.name).toLowerCase()]; if (h && job.move) { const hr = open.find((x) => x.id === h.retId); if (hr) job.r = hr; } // a file attached to a reply belongs to that reply's year
     const { it, r } = job; const yr = pt.years[String(r.year)]; const sections = Object.keys(yr.secs || {}); if (!sections.length) continue;
     const list = r.organizer?.list || []; const items = r.organizer?.items || {};
     const requests = list.map((t, i) => [i, t]).filter(([i]) => !["received", "na"].includes(items[i]?.s));
@@ -90,9 +96,10 @@ async function scanClient(c, rets, firm, log) {
     const doc = { id: "d" + stamp().toString(36) + Math.random().toString(36).slice(2, 6), name: it.name, size: it.size || 0, remoteUri: uri(d, it.id), remoteWebUrl: it.webUrl || "", source: "teams", ptSection: sec,
       addedAt: stamp(), pendingAI: true, scannedAt: stamp(), ...(cls.docType ? { ai: { docType: cls.docType, summary: cls.summary || "", taxYear: cls.taxYear || null, at: stamp() } } : {}) };
     r.docs = [...(r.docs || []), doc]; known.add(doc.remoteUri);
-    const ri = cls.request === null || cls.request === undefined ? -1 : Number(cls.request);
-    if (ri >= 0 && list[ri] && !["received", "na"].includes(items[ri]?.s)) {
-      r.organizer = { ...(r.organizer || {}), items: { ...items, [ri]: { ...(items[ri] || {}), s: "received", at: stamp(), by: "Client (Teams)", src: "teams", docId: doc.id, docName: doc.name } } }; doc.orgItem = ri;
+    const ri = h && h.retId === r.id && h.item !== null ? h.item : cls.request === null || cls.request === undefined ? -1 : Number(cls.request);
+    const fromReply = items[ri]?.src === "teams" && items[ri]?.s === "received" && !items[ri]?.docId; // checked off by the client's reply: link the file
+    if (ri >= 0 && list[ri] && (!["received", "na"].includes(items[ri]?.s) || fromReply)) {
+      r.organizer = { ...(r.organizer || {}), items: { ...items, [ri]: { ...(items[ri] || {}), s: "received", ...(fromReply ? {} : { at: stamp(), by: "Client (Teams)" }), src: "teams", docId: doc.id, docName: doc.name } } }; doc.orgItem = ri;
     }
     changed.add(r); log.push(`${c.name} ${r.year}: ${it.name} → ${sec}${doc.orgItem !== undefined ? ` (checked off “${list[doc.orgItem]}”)` : ""}`);
   }
@@ -104,18 +111,21 @@ const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "
 function listingText(r, c, firm) {
   const o = r.organizer || {}; const list = o.list || []; const qs = o.qlist || [];
   const st = (i) => o.items?.[i]?.s;
-  const need = list.filter((_, i) => !["received", "na"].includes(st(i)));
+  const need = list.map((t, i) => [t, i]).filter(([, i]) => !["received", "na"].includes(st(i)));
   const got = list.map((t, i) => [t, o.items?.[i]]).filter(([, x]) => x?.s === "received");
   const qdone = (m, a) => !!a && (m.type === "text" ? !!(a.d || "").trim() : !!a.a && (!(m.type === "text" || m.req === "always" || (m.req === "yes" && a.a === "Yes")) || !!(a.d || "").trim()));
-  const openQ = qs.filter((m, i) => !qdone(m, o.q?.[i]));
+  const openQ = qs.map((m, i) => [m, i]).filter(([m, i]) => !qdone(m, o.q?.[i]));
   const teams = (r.docs || []).filter((x) => x.source === "teams" && !x.missing).slice(-25);
   const day = (t) => new Date(t || Date.now()).toLocaleDateString("en-US", { timeZone: "America/Chicago" });
   const lines = [`${r.year} tax documents – updated list for ${c.name}`, `${list.length - need.length} of ${list.length} documents received · ${qs.length - openQ.length} of ${qs.length} questions answered · as of ${day()}`, ""];
-  if (need.length) { lines.push(`Still needed (${need.length}):`); need.forEach((t) => lines.push(`• ${t}`)); lines.push(""); } else lines.push("All requested documents are in – thank you!", "");
-  if (openQ.length) { lines.push(`Questions to answer (${openQ.length}):`); openQ.forEach((m) => lines.push(`• ${m.q}`)); lines.push(""); }
+  if (need.length) { lines.push(`Still needed (${need.length}):`); need.forEach(([t, i]) => lines.push(`D${i + 1}. ${t}${o.items?.[i]?.note ? `  (${o.items[i].note})` : ""}`)); lines.push(""); } else lines.push("All requested documents are in – thank you!", "");
+  if (openQ.length) { lines.push(`Questions to answer (${openQ.length}):`); openQ.forEach(([m, i]) => { const a = o.q?.[i]; lines.push(`Q${i + 1}. ${m.q} ${m.type === "text" ? "(please explain)" : m.req === "always" ? "(Yes / No / N/A, and please explain)" : m.req === "never" ? "(Yes / No / N/A)" : "(Yes / No / N/A – explain if Yes)"}${a?.a ? `  – you said ${a.a}; please add details` : ""}`); }); lines.push(""); }
   if (got.length) { lines.push("Received:"); got.forEach(([t, x]) => lines.push(`✓ ${t} – ${day(x.at)}`)); lines.push(""); }
   if (teams.length) { lines.push("Files received in Teams:"); teams.forEach((x) => lines.push(`• ${x.name}${x.ptSection ? " → " + x.ptSection : ""} (${day(x.addedAt)})`)); lines.push(""); }
-  lines.push(`Please upload documents to the Files tab of this channel (Power Tax › ${r.year}). ${firm.name || ""}`);
+  if (need.length || openQ.length) lines.push("How to answer: reply to this post. Attach documents to your reply and type the numbers, one per line, for example:",
+    ...replies.examples(need.map(([, i]) => i + 1), openQ.map(([, i]) => i + 1)).map((x) => "   " + x),
+    "Your organizer is updated within the hour. You can also upload to the Files tab of this channel (Power Tax › " + r.year + ").", "");
+  lines.push(firm.name || "");
   return { subject: `${r.year} tax documents – updated list`, text: lines.join("\n"), outstanding: need.length + openQ.length };
 }
 async function postWorkflow(url, subject, text) {
@@ -140,11 +150,85 @@ async function listings(clients, returns, firm, log, now = Date.now()) {
   }
 }
 
+// ---------- 3. the client's replies in Teams ----------
+const LISTING = /(\d{4}) tax documents – updated list/;
+async function readReplies(c, rets, firm, log, now = Date.now()) {
+  const t = c.team; if (!t?.teamId || !t?.channelId) return { hints: {}, files: 0 };
+  const open = rets.filter((r) => !r.locked && (r.organizer?.list || r.organizer?.qlist || []).length).sort((a, b) => b.year - a.year);
+  if (!open.length) return { hints: {}, files: 0 };
+  const key = "teams-" + c.id; const seenRec = (await store.get("system", key))?.data || {};
+  const since = seenRec.since || now - 7 * 864e5; const seen = new Set(seenRec.seen || []);
+  let page;
+  try { page = await graph.call(`/teams/${enc(t.teamId)}/channels/${enc(t.channelId)}/messages?$top=50&$expand=replies`); }
+  catch (e) { log.push(`${c.name}: couldn't read Teams replies (${/403|forbidden|permission/i.test(e.message) ? "add the ChannelMessage.Read.All permission: run scripts/setup-teams.sh again" : e.message})`); return { hints: {}, files: 0 }; }
+  // replies to a listing post, and new top-level messages that use the D / Q numbers
+  const todo = [];
+  for (const m of page.value || []) {
+    const yr = (JSON.stringify(m.attachments || []) + (m.body?.content || "")).match(LISTING)?.[1];
+    if (yr) { for (const rp of m.replies || []) todo.push({ m: rp, year: Number(yr) }); continue; }
+    if (m.from?.user && Date.parse(m.createdDateTime) > since) todo.push({ m, year: null, top: true });
+  }
+  const hints = {}; const byRet = new Map(); let files = 0;
+  for (const { m, year, top } of todo.sort((a, b) => Date.parse(a.m.createdDateTime) - Date.parse(b.m.createdDateTime))) {
+    if (seen.has(m.id) || !m.from?.user || m.deletedDateTime || Date.parse(m.createdDateTime) <= since - 864e5 * (top ? 0 : 30)) continue;
+    seen.add(m.id);
+    const text = replies.strip(m.body?.content || ""); const att = (m.attachments || []).filter((x) => x.contentType === "reference" && x.name).map((x) => x.name);
+    let parsed = replies.parse(text, att.length);
+    if (top && !parsed.answers.length && !parsed.docs.length) continue; // ordinary channel conversation
+    const ty = year || Number(text.match(/\b(20\d\d)\b/)?.[1]) || 0;
+    const r = open.find((x) => x.year === ty) || (year ? null : open[0]); if (!r) continue;
+    const who = `${m.from.user.displayName || "Client"} (Teams)`;
+    if (!parsed.answers.length && !parsed.docs.length && text.length > 2) {
+      const o = r.organizer || {};
+      const openQs = (o.qlist || []).map((q, i) => [i + 1, q]).filter(([n, q]) => !replies.qDone(q, o.q?.[n - 1]));
+      const openDs = (o.list || []).map((d, i) => [i + 1, d]).filter(([n]) => !["received", "na"].includes(o.items?.[n - 1]?.s));
+      const ai = !!process.env.ANTHROPIC_API_KEY && firm.ptAutoAI !== false && await usage.requireCredits().then(() => true, () => false);
+      if (ai && (openQs.length || openDs.length)) { try { parsed = await replies.readWithAI(r, text, att, openQs, openDs); } catch (e) { log.push(`${c.name} ${r.year}: couldn't read a reply (${e.message})`); } }
+    }
+    const done = replies.apply(r, parsed, who, att, Date.parse(m.createdDateTime) || now);
+    const rx = (r.organizer.replies || []).slice(-49); rx.push({ at: Date.parse(m.createdDateTime) || now, who, text: text.slice(0, 2000), files: att, done, url: m.webUrl || "" }); r.organizer.replies = rx;
+    const recv = parsed.docs.filter((d) => d.status === "received" && (r.organizer.list || [])[d.n - 1]);
+    for (const f of att) { hints[f.toLowerCase()] = { retId: r.id, item: recv.length === 1 ? recv[0].n - 1 : null }; files++; }
+    const e = byRet.get(r) || { who: new Set(), done: [] }; if (done.length) e.who.add(String(m.from.user.displayName || "").split(/[\s,]+/)[0]); e.done.push(...done); byRet.set(r, e);
+    log.push(`${c.name} ${r.year}: reply from ${who}${done.length ? " – " + done.join(", ") : att.length ? ` – ${att.length} file${att.length === 1 ? "" : "s"}` : " – nothing to record"}`);
+  }
+  for (const [r, e] of byRet) {
+    const { id, ...data } = r; await store.put("returns", id, { ...data, id });
+    if (e.done.length && firm.teamsAck !== false && t.workflowUrl) {
+      const o = r.organizer;
+      const needD = (o.list || []).filter((_, i) => !["received", "na"].includes(o.items?.[i]?.s)).length, needQ = (o.qlist || []).filter((q, i) => !replies.qDone(q, o.q?.[i])).length;
+      const names = [...e.who].filter(Boolean); const first = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0] || "";
+      const text = [`Thank you${first ? ", " + first : ""}! Recorded for ${r.year}: ${[...new Set(e.done)].join(", ")}.`, needD || needQ ? `Still open: ${needD} document${needD === 1 ? "" : "s"} and ${needQ} question${needQ === 1 ? "" : "s"} – see the latest list.` : "Everything we asked for is in – thank you!"].join("\n");
+      try { await postWorkflow(t.workflowUrl, `${r.year} organizer updated`, text); } catch (err) { log.push(`${c.name} ${r.year}: thank-you not posted (${err.message})`); }
+    }
+  }
+  await store.put("system", key, { since: Math.max(since, now - 864e5), seen: [...seen].slice(-1000), at: now });
+  return { hints, files };
+}
+async function runReplies(trigger) {
+  const [clients, returns, settings] = await Promise.all([store.all("clients"), store.all("returns"), store.all("settings")]);
+  const firm = settings.find((s) => s.id === "firm") || {}; const log = [];
+  if (firm.teamsReplies === false || !graph.configured()) return { trigger, at: Date.now(), log: [firm.teamsReplies === false ? "Reading Teams replies is turned off (Administrator › Firm)." : "Teams sync isn't set up on this server."] };
+  for (const c of clients) { if (!c.team?.channelId) continue; const rets = returns.filter((r) => r.clientId === c.id);
+    try { const { hints, files } = await readReplies(c, rets, firm, log);
+      if (files && c.pt && firm.scanNightly !== false) await scanClient(c, (await store.all("returns")).filter((r) => r.clientId === c.id), firm, log, hints); }
+    catch (e) { log.push(`${c.name}: replies failed (${e.message})`); } }
+  const out = { trigger, at: Date.now(), log: log.slice(-200) }; if (log.length) await store.put("system", "teamsreplies", out); return out;
+}
+app.timer("teamsReplies", { schedule: process.env.REPLIES_SCHEDULE || "0 20 * * * *", handler: async (t, ctx) => { try { await runReplies("hourly"); } catch (e) { ctx.error?.(e); } } });
+app.http("teamsRepliesRun", { methods: ["GET", "POST"], authLevel: "anonymous", route: "teams-replies", handler: wrap(async (req) => {
+  const c = await context(req); needTerms(c); if (!c.can("admin.firm") && !c.can("teams.use")) throw new HttpError(403, "Your role can't read Teams replies.");
+  if (req.method === "POST") return json(200, await runReplies("manual"));
+  return json(200, (await store.get("system", "teamsreplies"))?.data || { log: [] });
+}) });
+
 async function runNightly(trigger) {
   const [clients, returns, settings] = await Promise.all([store.all("clients"), store.all("returns"), store.all("settings")]);
   const firm = settings.find((s) => s.id === "firm") || {}; const log = [];
   if (firm.scanNightly !== false && graph.configured()) {
-    for (const c of clients) { if (!c.pt) continue; try { await scanClient(c, returns.filter((r) => r.clientId === c.id), firm, log); } catch (e) { log.push(`${c.name}: scan failed (${e.message})`); } }
+    for (const c of clients) { if (!c.pt) continue; try {
+      let hints = {}; if (firm.teamsReplies !== false && c.team?.channelId) hints = (await readReplies(c, returns.filter((r) => r.clientId === c.id), firm, log)).hints;
+      await scanClient(c, (await store.all("returns")).filter((r) => r.clientId === c.id), firm, log, hints); } catch (e) { log.push(`${c.name}: scan failed (${e.message})`); } }
   } else log.push(firm.scanNightly === false ? "Nightly scan is turned off (Administrator › Firm)." : "Teams sync isn't set up on this server.");
   await listings(clients, await store.all("returns"), firm, log);
   const out = { trigger, at: Date.now(), log: log.slice(-200) }; await store.put("system", "nightly", out); return out;

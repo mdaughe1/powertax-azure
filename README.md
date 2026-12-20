@@ -52,6 +52,20 @@ Timer `nightlyScan` (06:05 UTC ≈ just after midnight US Central; `NIGHTLY_SCHE
 
 Firm switches: Administrator › Firm › Nightly Teams scan & client listings. "Run nightly scan now" runs it on demand.
 
+## Client replies in Teams
+Every listing numbers the document requests (D1, D2 …) and questions (Q1, Q2 …) and tells the client to reply to the
+post. Every hour (and in the nightly run) Power Tax reads replies to the listing, plus new channel messages that use the
+numbers, and updates the organizer:
+- `Q2 Yes – we sold the rental in June` → answer Yes with the explanation; `Q4 No`; `Q3 N/A`
+- `D3 attached` (file attached to the reply) → checked off as received, the file filed and linked to the request
+- `D5 don't have one this year` → marked N/A with the client's note; `D2 will send next week` → note only
+Replies without numbers are read by Claude when AI is on. Everything is date stamped "from Teams" with the client's name,
+the reply text is kept on the Organizer page (Replies from Teams), and a short thank-you is posted. Requests the firm
+already checked off are not changed. Switches: Administrator › Firm (read replies, post thank-you).
+Needs the Graph application permission **ChannelMessage.Read.All**: run `bash scripts/setup-teams.sh` again (it adds
+the permission and keeps the existing secret). If Microsoft answers that the API is protected, the tenant administrator
+must request access to Teams protected APIs for the app (Microsoft's "Protected APIs in Microsoft Teams" form).
+
 ## Locking a tax year (Teams files read only)
 Locking a year in Power Tax makes the return, organizer and documents read only and stops sync, the scan and listings.
 The client's Teams files for that year are made read only with a Microsoft 365 **retention label** that marks items as a
