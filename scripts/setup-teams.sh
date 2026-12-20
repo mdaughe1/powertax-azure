@@ -17,12 +17,19 @@ az ad sp show --id "$APPID" >/dev/null 2>&1 || az ad sp create --id "$APPID" -o 
 GRAPH=00000003-0000-0000-c000-000000000000
 # application permissions: Team.ReadBasic.All, Channel.ReadBasic.All, Files.ReadWrite.All, Sites.ReadWrite.All
 ROLES="2280dda6-0bfd-44ee-a2f4-cb867cfc4c1e 59a6b24b-4225-4393-8165-ebaec5f55d7a 75359482-378d-4052-8f01-80520e7db3cd 9492366f-7969-46a4-8d15-ed1a20078fff"
+# and ChannelMessage.Read.All, so Power Tax can read the client's replies to the organizer listing
+CMR=$(az ad sp show --id $GRAPH --query "appRoles[?value=='ChannelMessage.Read.All'].id | [0]" -o tsv)
+[ -n "$CMR" ] && ROLES="$ROLES $CMR"
 for R in $ROLES; do az ad app permission add --id "$APPID" --api $GRAPH --api-permissions "$R=Role" -o none 2>/dev/null || true; done
 SP=$(az ad sp show --id "$APPID" --query id -o tsv); GSP=$(az ad sp show --id $GRAPH --query id -o tsv)
 for R in $ROLES; do
   az rest --method POST --url "https://graph.microsoft.com/v1.0/servicePrincipals/$GSP/appRoleAssignedTo" \
     --body "{\"principalId\":\"$SP\",\"resourceId\":\"$GSP\",\"appRoleId\":\"$R\"}" -o none 2>/dev/null || true   # already granted is fine
 done
+HAVE=$(az functionapp config appsettings list -g "$RG" -n "$FUNC" --query "[?name=='GRAPH_CLIENT_ID'].value | [0]" -o tsv)
+if [ "$HAVE" = "$APPID" ] && [ -z "${RENEW:-}" ]; then
+  echo "Permissions updated for $FUNC (tenant $TENANT). The existing secret was kept; run with RENEW=1 to replace it."; exit 0
+fi
 SECRET=$(az ad app credential reset --id "$APPID" --display-name "power-tax" --years 2 --query password -o tsv)
 az functionapp config appsettings set -g "$RG" -n "$FUNC" -o none --settings GRAPH_TENANT_ID="$TENANT" GRAPH_CLIENT_ID="$APPID" GRAPH_CLIENT_SECRET="$SECRET"
 unset SECRET

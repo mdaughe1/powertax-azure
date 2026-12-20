@@ -11,12 +11,13 @@ process.env.STORE_DRIVER = "memory"; process.env.DEV_AUTH = "1";
 const http = require("http"), fs = require("fs"), path = require("path"), Module = require("module");
 const routes = [], timers = {}; global.__timers = timers;
 const fakeFunctions = { app: { http: (name, o) => routes.push({ name, ...o }), timer: (name, o) => { timers[name] = o; }, storageQueue: () => {} }, output: { storageQueue: (o) => o } };
-const state = { posts: [], usage: [], labels: {}, dropbox: { files: new Map() } }; global.__state = state;
+const state = { posts: [], usage: [], labels: {}, dropbox: { files: new Map() }, messages: [] }; global.__state = state;
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 
 // ---- fake Claude ----
 class FakeAnthropic { constructor() { this.beta = { messages: { stream: (body) => ({ abort() {}, finalMessage: async () => {
-  const text = JSON.stringify(body).includes("Choose the folder") ? JSON.stringify({ folder: 1, docType: "W-2", taxYear: 2025, summary: "Wage statement", request: 0 }) : JSON.stringify({ docType: "W-2", fields: [] });
+  const B = JSON.stringify(body); if (B.includes("replied in their Microsoft Teams channel")) { const text = JSON.stringify({ answers: [], docs: [{ d: 2, status: "later", note: "mortgage statement will come next week" }] }); return { id: "msg_" + Date.now(), model: body.model, stop_reason: "end_turn", usage: { input_tokens: 300, output_tokens: 40 }, content: [{ type: "text", text }] }; }
+  const text = B.includes("Choose the folder") ? JSON.stringify({ folder: 1, docType: "W-2", taxYear: 2025, summary: "Wage statement", request: 0 }) : JSON.stringify({ docType: "W-2", fields: [] });
   return { id: "msg_" + Date.now(), model: body.model, stop_reason: "end_turn", usage: { input_tokens: 1200, output_tokens: 80 }, content: [{ type: "text", text }] }; } }) } }; } }
 if (process.env.FAKE_AI) process.env.ANTHROPIC_API_KEY = "fake";
 const origLoad = Module._load; Module._load = function (req, ...a) { if (req === "@azure/functions") return fakeFunctions; if (req === "@anthropic-ai/sdk" && process.env.FAKE_AI) return { default: FakeAnthropic }; return origLoad.call(this, req, ...a); };
@@ -70,6 +71,7 @@ global.fetch = async (url, opt = {}) => {
     if ((r = /^\/drives\/d1\/items\/([\w.-]+)\/content$/.exec(p))) { const it = items.get(r[1]); return it ? new Response(it.content || "") : J({ error: { message: "nf" } }, 404); }
     if ((r = /^\/drives\/d1\/items\/([\w.-]+)$/.exec(p))) { const it = items.get(r[1]); if (!it) return J({ error: { message: "Item not found" } }, 404);
       if (m === "PATCH") { const b = JSON.parse(opt.body); if (b.parentReference?.id) it.parent = b.parentReference.id; if (b.name) it.name = b.name; } return J(meta(it)); }
+    if (/^\/teams\/\w+\/channels\/\w+\/messages$/.test(p)) return J({ value: state.messages });
     if (/^\/teams\/\w+\/channels\/\w+\/filesFolder$/.test(p)) return J(meta(items.get("chan")));
     return J({ error: { message: "fake graph: no route " + m + " " + p } }, 400);
   }
@@ -90,6 +92,7 @@ http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x"); const p = who(req);
   if (u.pathname === "/__state") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ ...state, dropbox: { revoked: state.dropbox.revoked, files: [...state.dropbox.files.values()].map((f) => ({ id: f.id, path: f.path, size: f.buf.length })) }, items: [...items.values()].map((i) => ({ id: i.id, name: i.name, parent: i.parent, folder: !!i.folder })) })); }
   if (u.pathname === "/__addfile") { const f = global.__fake.byName(u.searchParams.get("folder")); const it = add("x" + ++n, u.searchParams.get("name"), f.id, { content: Buffer.from(u.searchParams.get("text") || "x") }); return res.end(it.id); }
+  if (u.pathname === "/__msgs" && req.method === "POST") { let b = ""; for await (const ch of req) b += ch; state.messages = JSON.parse(b); return res.end("ok"); }
   if (u.pathname === "/__timer") { const t = timers[u.searchParams.get("name")]; await t.handler({}, { log: () => {}, error: console.error }); return res.end("ok"); }
   if (u.pathname === "/.auth/me") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ clientPrincipal: p })); }
   if (u.pathname.startsWith("/api/")) {

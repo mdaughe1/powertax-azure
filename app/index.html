@@ -3480,13 +3480,13 @@ function orgAutoMatch(r){let n=0;for(const d of r.docs||[]){if(d.orgItem!==undef
 function orgQRow(r,m,i){const o=r.organizer||{};const a=o.q?.[i]||{};const lock=!canEditRet(r);const need=orgNeedsText(m,a);const miss=need&&!(a.d||"").trim()&&(m.type==="text"||!!a.a);
   const box=v=>`<label class="chk" style="gap:4px"><input type="checkbox" data-orgy="${i}" value="${v}" ${a.a===v?"checked":""} ${lock?"disabled":""}> ${v==="Yes"?"Y":v==="No"?"N":"N/A"}</label>`;
   return`<div style="display:grid;grid-template-columns:minmax(0,1.2fr) auto minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)">
-   <div>${esc(m.q)}${i>=orgQs(r).length&&!lock?` <button class="btn sm" data-act="orgdelq" data-v="${i-orgQs(r).length}" title="Remove this question">✕</button>`:""}<div class="small muted">${m.type==="text"?"Text answer":"Y / N / N/A"}${m.type!=="text"&&m.req!=="never"?` · ${m.req==="always"?"explanation required":"explain if Yes"}`:""}</div></div>
+   <div><b class="small muted">Q${i+1}.</b> ${esc(m.q)}${i>=orgQs(r).length&&!lock?` <button class="btn sm" data-act="orgdelq" data-v="${i-orgQs(r).length}" title="Remove this question">✕</button>`:""}<div class="small muted">${m.type==="text"?"Text answer":"Y / N / N/A"}${m.type!=="text"&&m.req!=="never"?` · ${m.req==="always"?"explanation required":"explain if Yes"}`:""}</div></div>
    <div class="row" style="gap:10px;flex-wrap:nowrap">${m.type==="text"?"":box("Yes")+box("No")+box("N/A")}</div>
-   <div><textarea data-orgt="${i}" rows="${need?2:1}" style="min-height:${need?52:34}px;${miss?"border-color:var(--bad)":""}" placeholder="${need?"Response required":"Response (optional)"}" ${lock?"disabled":""}>${esc(a.d||"")}</textarea>${miss?'<div class="small bad">A response is required.</div>':""}${a.at?`<div class="small muted">Answered ${esc(stamp(a.at))}${a.by?" · "+esc(a.by):""}</div>`:""}</div></div>`}
+   <div><textarea data-orgt="${i}" rows="${need?2:1}" style="min-height:${need?52:34}px;${miss?"border-color:var(--bad)":""}" placeholder="${need?"Response required":"Response (optional)"}" ${lock?"disabled":""}>${esc(a.d||"")}</textarea>${miss?'<div class="small bad">A response is required.</div>':""}${a.at?`<div class="small muted">Answered ${esc(stamp(a.at))}${a.by?" · "+esc(a.by):""}${a.src==="teams"?" · from Teams":""}</div>`:""}</div></div>`}
 function orgItemRow(r,it,i){const o=r.organizer||{};const x=o.items?.[i]||{};const lock=!canEditRet(r);const doc=x.docId?(r.docs||[]).find(d=>d.id===x.docId):null;
   const st=x.s==="received"?`<span class="pill st-4">✓ Received</span>`:x.s==="na"?`<span class="pill st-0">N/A</span>`:`<span class="pill st-2">Needed</span>`;
   return`<div style="display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">
-   <div>${esc(it)}${i>=orgItems(r).length&&!lock?` <button class="btn sm" data-act="orgdeli" data-v="${i-orgItems(r).length}" title="Remove this request">✕</button>`:""}
+   <div><b class="small muted">D${i+1}.</b> ${esc(it)}${i>=orgItems(r).length&&!lock?` <button class="btn sm" data-act="orgdeli" data-v="${i-orgItems(r).length}" title="Remove this request">✕</button>`:""}
     ${x.s?`<div class="small ${x.s==="received"?"good":"muted"}">${x.s==="received"?"✓ Received":"Marked N/A"} ${esc(stamp(x.at))}${x.by?" · "+esc(x.by):""}${x.src==="upload"?" · uploaded":x.src==="teams"?" · from Teams":""}${x.docName?` · <a href="#" data-act="tab" data-v="docs">${esc(x.docName)}</a>`:""}</div>`:""}</div>
    <div class="row" style="gap:6px;flex-wrap:nowrap">${st}${lock?"":`<label class="btn sm" title="Upload the document and check it off">⬆ Upload<input type="file" hidden data-orgup="${i}" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.xlsx,.docx,.heic"></label>
     ${x.s==="received"||x.s==="na"?`<button class="btn sm" data-act="orgundo" data-v="${i}">Undo</button>`:`<button class="btn sm" data-act="orgcheck" data-v="${i}" title="Check off as received">✓ Check off</button><button class="btn sm" data-act="orgna" data-v="${i}">N/A</button>`}`}</div>
@@ -3515,13 +3515,14 @@ const _organizerHTML22=organizerHTML;organizerHTML=function(r,forTeams){const c=
   <h3>Questions</h3><ol>${qs.map((m,i)=>{const a=o.q?.[i]||{};return`<li>${esc(m.q)}<br>${m.type==="text"?"":`${chk(a.a==="Yes")} Yes &nbsp; ${chk(a.a==="No")} No &nbsp; ${chk(a.a==="N/A")} N/A`}${orgNeedsText(m,a)||a.d?`<br><span style="color:#555">${m.type==="text"||m.req==="always"?"Response":"If yes, please explain"}:</span> ${a.d?esc(a.d):"________________________________"}`:""}</li>`}).join("")}</ol>`;
   return forTeams?body:`<!doctype html><html><head><meta charset="utf-8"><title>${esc(c.name)} ${r.year} Organizer</title><style>body{font-family:Segoe UI,Arial,sans-serif;max-width:760px;margin:24px auto;color:#14202E;line-height:1.6}h2{color:#0F2A44}li{margin-bottom:6px}</style></head><body>${body}</body></html>`};
 function orgListingHTML(r){const c=clientOf(r),o=r.organizer||{},F=S.firm||{};const items=orgAllItems(r),qs=orgAllQs(r);const st=orgStatus(r);
-  const need=items.map((it,i)=>[it,o.items?.[i]||{}]).filter(([,x])=>!["received","na"].includes(x.s));const got=items.map((it,i)=>[it,o.items?.[i]||{}]).filter(([,x])=>x.s==="received");
-  const openQ=qs.map((m,i)=>[m,o.q?.[i]]).filter(([m,a])=>!orgQDone(m,a));
+  const need=items.map((it,i)=>[it,o.items?.[i]||{},i]).filter(([,x])=>!["received","na"].includes(x.s));const got=items.map((it,i)=>[it,o.items?.[i]||{}]).filter(([,x])=>x.s==="received");
+  const openQ=qs.map((m,i)=>[m,o.q?.[i],i]).filter(([m,a])=>!orgQDone(m,a));
   return`<h3>${r.year} tax documents – updated list for ${esc(c.name)}</h3><p>${st.got} of ${st.items} documents received · ${st.ans} of ${st.qs} questions answered · as of ${esc(new Date().toLocaleDateString())}</p>
-  ${need.length?`<p><b>Still needed (${need.length}):</b></p><ul>${need.map(([it])=>`<li>⬜ ${esc(it)}</li>`).join("")}</ul>`:"<p><b>All requested documents are in – thank you!</b></p>"}
-  ${openQ.length?`<p><b>Questions to answer (${openQ.length}):</b></p><ul>${openQ.map(([m])=>`<li>${esc(m.q)}</li>`).join("")}</ul>`:""}
+  ${need.length?`<p><b>Still needed (${need.length}):</b></p><ul>${need.map(([it,x,i])=>`<li>D${i+1}. ${esc(it)}${x.note?` <i>(${esc(x.note)})</i>`:""}</li>`).join("")}</ul>`:"<p><b>All requested documents are in – thank you!</b></p>"}
+  ${openQ.length?`<p><b>Questions to answer (${openQ.length}):</b></p><ul>${openQ.map(([m,a,i])=>`<li>Q${i+1}. ${esc(m.q)} ${m.type==="text"?"(please explain)":m.req==="always"?"(Yes / No / N/A, and please explain)":m.req==="never"?"(Yes / No / N/A)":"(Yes / No / N/A – explain if Yes)"}${a?.a?` – you said ${esc(a.a)}; please add details`:""}</li>`).join("")}</ul>`:""}
   ${got.length?`<p><b>Received:</b></p><ul>${got.map(([it,x])=>`<li>✅ ${esc(it)} – ${esc(new Date(x.at||Date.now()).toLocaleDateString())}</li>`).join("")}</ul>`:""}
-  <p>Please upload documents to the <b>Files</b> tab of this channel (Power Tax › ${r.year}). ${esc(F.name||"")}</p>`}
+  ${need.length||openQ.length?`<p><b>How to answer:</b> reply to this post. Attach documents to your reply and type the numbers, one per line, for example:<br>${[need[0]&&`D${need[0][2]+1} attached`,need[1]&&`D${need[1][2]+1} don't have one this year`,openQ[0]&&`Q${openQ[0][2]+1} Yes – (your explanation)`,openQ[1]&&`Q${openQ[1][2]+1} No`].filter(Boolean).join("<br>")}<br>Your organizer is updated within the hour. You can also upload to the <b>Files</b> tab of this channel (Power Tax › ${r.year}).</p>`:""}
+  <p>${esc(F.name||"")}</p>`}
 async function orgSendListing(r,{auto}={}){const c=clientOf(r);if(r.locked){toast("The tax year is locked.",true);return false}
   try{await m365("teams_send_channel_message",{teamId:c.team.teamId,channelId:c.team.channelId,subject:`${r.year} tax documents – updated list`,body:orgListingHTML(r),bodyType:"html"});
     r.organizer={...(r.organizer||{})};r.organizer.remind={...(r.organizer.remind||{}),last:Date.now(),count:(r.organizer.remind?.count||0)+1};put("returns",r.id,r,{now:true});
@@ -3578,9 +3579,11 @@ const _vReturn22=vReturn;vReturn=function(){let h=_vReturn22();const r=cur();if(
 const _vDocs22=vDocs;vDocs=function(){const h=_vDocs22();const r=cur();return r?.locked?`<div class="note" style="margin-bottom:12px">🔒 ${r.year} is locked – documents are read only and Teams sync is paused.</div>`+h:h};
 // firm-wide switches for the nightly Teams scan and the 4-day listings
 const _aFirm22=aFirm;aFirm=function(){const F=S.firm||{};const ok=can("admin.firm");
-  return _aFirm22()+`<div class="panel" style="margin-top:14px"><h2>Nightly Teams scan & client listings</h2>
+  return _aFirm22()+`<div class="panel" style="margin-top:14px"><h2>Nightly Teams scan, client listings & replies</h2>
    <label class="chk"><input type="checkbox" data-firmflag="scanNightly" ${F.scanNightly===false?"":"checked"} ${ok?"":"disabled"}> Scan every client's Teams channel at midnight: read new documents with AI, file them in the right Power Tax folder and check off organizer requests</label>
    <label class="chk" style="margin-top:6px"><input type="checkbox" data-firmflag="orgRemind" ${F.orgRemind===false?"":"checked"} ${ok?"":"disabled"}> Post an updated document listing to each client's Teams channel every 4 days (per-return switch on the Organizer page)</label>
+   <label class="chk" style="margin-top:6px"><input type="checkbox" data-firmflag="teamsReplies" ${F.teamsReplies===false?"":"checked"} ${ok?"":"disabled"}> Every hour, read clients' replies to the listing in Teams (answers like “Q2 Yes – …”, “D3 attached”), update the organizer and check off what they answered</label>
+   <label class="chk" style="margin-top:6px"><input type="checkbox" data-firmflag="teamsAck" ${F.teamsAck===false?"":"checked"} ${ok?"":"disabled"}> Post a short thank-you in the channel saying what was recorded</label>
    <p class="small muted" style="margin:8px 0 0">${AZ.on?"Runs on the firm's Azure site. Locked tax years are skipped.":"These run on the firm's Azure site; this view only stores the settings."}</p></div>`};
 document.addEventListener("change",e=>{const t=e.target;if(!t.matches?.("[data-firmflag]"))return;if(!can("admin.firm")){t.checked=!t.checked;return}S.firm=S.firm||{};S.firm[t.dataset.firmflag]=t.checked;put("settings","firm",S.firm,{now:true})});
 // alerts: required responses missing
@@ -3939,6 +3942,25 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-act
   else if(a==="stdisc"){if(!confirm("Disconnect Dropbox? New documents will be kept in Power Tax (Azure). Files already in Dropbox stay there but won't open in Power Tax."))return;
     try{UI.st.s=await azFetch("/api/storage/dropbox/disconnect",{method:"POST",body:JSON.stringify({confirm:true})});UI.st.pick=null;toast("Dropbox disconnected.");render()}catch(err){toast(err.message,true)}}
   else if(a==="stmove"){UI.st.moving=true;render();try{const r=await azFetch("/api/storage/move",{method:"POST"});UI.st.s=r;toast(`${r.moved} moved to Dropbox${r.left?`; ${r.left} left – click again`:""}${r.failed.length?`; ${r.failed.length} couldn't be moved`:""}.`,!!r.failed.length)}catch(err){toast(err.message,true)}UI.st.moving=false;render()}});
+// ===================== CLIENT REPLIES IN TEAMS: ANSWERS AND DOCUMENT RESPONSES TO THE LISTING =====================
+// The firm's Azure site reads replies to the listing every hour (api: nightly.js › readReplies) and saves them in
+// r.organizer.replies = [{at, who, text, files[], done[], url}]; the answers themselves go into r.organizer.q / .items.
+UI.rp=UI.rp||{};
+function rpPanel(r){const R=(r.organizer?.replies||[]).slice().reverse();const F=S.firm||{};const on=F.teamsReplies!==false;
+  return`<div class="panel" style="margin-bottom:14px"><div class="spread"><div><h2 style="margin:0">Replies from Teams</h2>
+    <div class="small muted">${on?"The client answers by replying to the listing in their Teams channel. Read every hour; answered items are checked off automatically.":"Reading replies is turned off (Administrator › Firm)."}</div></div>
+    ${AZ.on&&on?`<button class="btn sm" data-act="rpnow" ${UI.rp.busy?"disabled":""}>${UI.rp.busy?"Checking…":"Check replies now"}</button>`:""}</div>
+   ${R.length?R.slice(0,UI.rp.all?50:5).map(x=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="small"><b>${esc(x.who||"Client")}</b> · ${esc(stamp(x.at))}${x.url?` · <a href="${esc(x.url)}" target="_blank" rel="noopener">open in Teams ↗</a>`:""}</div>
+      <div style="white-space:pre-wrap;margin:4px 0">${esc(x.text||"")}</div>
+      ${x.files?.length?`<div class="small muted">📎 ${x.files.map(esc).join(", ")}</div>`:""}
+      <div class="small ${x.done?.length?"good":"muted"}">${x.done?.length?"✓ "+x.done.map(esc).join(" · "):"Nothing recorded – review and update the organizer if needed."}</div></div>`).join("")
+     +(R.length>5?`<button class="btn sm" style="margin-top:8px" data-act="rpall">${UI.rp.all?"Show fewer":`Show all ${R.length}`}</button>`:"")
+    :`<p class="small muted" style="margin:8px 0 0">No replies yet.</p>`}</div>`}
+const _orgRemindPanel28=orgRemindPanel;orgRemindPanel=function(r){return _orgRemindPanel28(r)+rpPanel(r)};
+document.addEventListener("click",async e=>{const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;
+  if(a==="rpall"){UI.rp.all=!UI.rp.all;render()}
+  else if(a==="rpnow"){UI.rp.busy=true;render();try{const j=await azFetch("/api/teams-replies",{method:"POST"});const mine=(j.log||[]).filter(x=>x.startsWith(clientOf(cur())?.name||"\u0000"));
+    toast(mine.length?mine.slice(-3).join(" · "):"No new replies.");}catch(err){toast(err.message,true)}UI.rp.busy=false;render()}});
 </script>
 
 </body></html>
