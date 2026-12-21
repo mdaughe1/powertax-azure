@@ -158,12 +158,12 @@ async function scanClient(c, rets, firm, log, hints = {}) {
       try { await drv.move(it.id, sec === PT_PERM ? pt.perm.itemId : yr.secs[sec].itemId); }
       catch (e) { log.push(`${c.name}: couldn't move ${it.name} (${e.message})`); continue; }
     }
-    let personal = null;
-    if (sec === PT_PERM && ai) { try { personal = await readPersonal(r, it, await contentOf(drv, it)); const inf = replies.applyInfo(r, personal.info, it.name);
-        personal.filled = inf.filled; if (inf.filled.length) { r.organizer = { ...(r.organizer || {}), infoChanged: stamp() }; log.push(`${c.name} ${r.year}: from ${it.name} – ${inf.filled.join(", ")}${inf.diff.length ? ` (${inf.diff.length} to check)` : ""}`); } }
+    let personal = null; const docId = "d" + stamp().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (sec === PT_PERM && ai) { try { personal = await readPersonal(r, it, await contentOf(drv, it)); const inf = replies.stageInfo(r, personal.info, docId, it.name);
+        personal.filled = inf.staged; if (inf.staged.length) log.push(`${c.name} ${r.year}: from ${it.name} – ${inf.staged.length} detail${inf.staged.length === 1 ? "" : "s"} waiting for review (${inf.staged.join(", ")})`); }
       catch (e) { log.push(`${c.name}: couldn't read ${it.name} (${e.message})`); } }
-    const doc = { id: "d" + stamp().toString(36) + Math.random().toString(36).slice(2, 6), name: it.name, size: it.size || 0, remoteUri: uri(d, it.id), remoteWebUrl: it.webUrl || "", source: "teams", platform: d, ptSection: sec,
-      addedAt: stamp(), pendingAI: !personal, scannedAt: stamp(), ...(personal ? { ai: { docType: personal.docType || cls.docType || "ID / bank record", summary: personal.filled?.length ? "Filled: " + personal.filled.join(", ") : "", at: stamp() } } : cls.docType ? { ai: { docType: cls.docType, summary: cls.summary || "", taxYear: cls.taxYear || null, at: stamp() } } : {}) };
+    const doc = { id: docId, name: it.name, size: it.size || 0, remoteUri: uri(d, it.id), remoteWebUrl: it.webUrl || "", source: "teams", platform: d, ptSection: sec,
+      addedAt: stamp(), pendingAI: !personal, scannedAt: stamp(), ...(personal ? { ai: { docType: personal.docType || cls.docType || "ID / bank record", summary: personal.filled?.length ? "To review: " + personal.filled.join(", ") : "", at: stamp() } } : cls.docType ? { ai: { docType: cls.docType, summary: cls.summary || "", taxYear: cls.taxYear || null, at: stamp() } } : {}) };
     r.docs = [...(r.docs || []), doc]; known.add(doc.remoteUri);
     const ri = h && h.retId === r.id && h.item !== null ? h.item : cls.request === null || cls.request === undefined ? -1 : Number(cls.request);
     const fromReply = items[ri]?.src === "teams" && items[ri]?.s === "received" && !items[ri]?.docId; // checked off by the client's reply: link the file
@@ -172,6 +172,7 @@ async function scanClient(c, rets, firm, log, hints = {}) {
     }
     changed.add(r); log.push(`${c.name} ${r.year}: ${it.name} → ${sec}${doc.orgItem !== undefined ? ` (checked off “${list[doc.orgItem]}”)` : ""}`);
   }
+  for (const r of open) if (r.organizer?.infoChanged) changed.add(r); // also details approved in Power Tax since the last run
   for (const r of changed) if (r.organizer?.infoChanged && r.organizer?.xlsx?.itemId && !(r.docs || []).some((x) => x.questionnaire)) {
     try { r.organizer.xlsx = await require("./questionnaire").placeInTeams(r, c, firm); delete r.organizer.infoChanged; log.push(`${c.name} ${r.year}: questionnaire updated with the new details`); } catch {} }
   for (const r of changed) { r.lastScan = stamp(); const { id, ...data } = r; await store.put("returns", id, { ...data, id }); }
