@@ -2,7 +2,7 @@
 // or – when the firm chose it (Administrator › Firm › Client connection) – Dropbox, Google Drive or Zoho WorkDrive (lib/drives.js);
 // for those, listings are emailed from the firm's mailbox (lib/mail.js) and a "Still needed" file is kept in the client's folder.
 //  1. New files the client put in "Power Tax › <year> › Client uploads" (or anywhere else in the channel's Files (the channel root, the Power Tax folder, a year folder, or
-//     a section folder) are read by Claude, moved into the right "Power Tax › <year> › <section>" folder, added to the
+//     a section folder) are read by AI, moved into the right "Power Tax › <year> › <section>" folder, added to the
 //     return's documents (Power Tax then places the amounts on the return when the return is opened), and checked off
 //     against the organizer's document requests with a date stamp. "00 Permanent information" is never touched.
 //  2. Every 4 days an updated listing (only what is still outstanding) is posted to the client's channel – or emailed, with upload
@@ -39,7 +39,7 @@ const platformOf = (c) => (drives.OTHER.has(c?.pt?.driveId || c?.folder?.platfor
 const uri = (d, id) => drives.uriOf(d, id);
 const idOf = (u) => String(u || "").split("/").pop();
 
-// ---------- read a file for Claude ----------
+// ---------- read a file for AI ----------
 async function contentOf(drv, it) {
   if ((it.size || 0) > MAX_READ) return { note: "too large to read" };
   const gdoc = /^application\/vnd\.google-apps\.(document|presentation|drawing)/.test(it.mime || ""), gsheet = /^application\/vnd\.google-apps\.spreadsheet/.test(it.mime || "");
@@ -66,7 +66,7 @@ ${requests.length ? requests.map(([i, t]) => `#${i}: ${t}`).join("\n") : "(none 
 Return JSON only: {"folder": <number from the folder list>, "docType": "short type such as W-2, 1099-INT, 1098, K-1, bank statement", "taxYear": 2025 or null, "summary": "one sentence", "request": <request # it satisfies, or null>}`;
   const msg = await callClaude({ prompt, images: read.images, pdfs: read.pdfs }, 5 * 60000);
   const t = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-  const m = t.match(/\{[\s\S]*\}/); if (!m) throw new Error("Claude didn't return a classification.");
+  const m = t.match(/\{[\s\S]*\}/); if (!m) throw new Error("The AI didn't return a classification.");
   return JSON.parse(m[0]);
 }
 // identity and bank records: birth dates and ID details from licenses / IDs, routing and account numbers from checks

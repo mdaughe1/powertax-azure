@@ -1,4 +1,4 @@
-// Usage that Power Firm bills to the client account: Claude tokens (reported after every AI call) and data / file storage
+// Usage that Power Firm bills to the client account: AI tokens (reported after every AI call) and data / file storage
 // (reported every 6 hours for the day). Anything that can't be reported right away is kept and sent with the next report.
 const crypto = require("crypto");
 const store = require("./store");
