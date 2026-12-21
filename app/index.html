@@ -35,7 +35,7 @@ h1,h2,h3,.brand,.qcard .qt,.kpi .l{font-family:var(--display)}
 .num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--hdr);color:var(--hdr-ink);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:-.01em}
-.brand svg{width:30px;height:30px}
+.brand svg{height:36px;width:auto;display:block}
 .brand b{font-weight:500}
 .cur{display:flex;gap:8px;align-items:center;font-size:13px;opacity:.95;min-width:0;flex:1}
 .cur .chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:3px 10px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -193,7 +193,9 @@ details.sec>div{padding:4px 14px 16px}
 @keyframes sp{to{transform:rotate(360deg)}}
 </style>
 <header class="top">
-  <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="102" fill="#ffffff" fill-opacity=".14"/><rect x="82" y="154" width="154" height="31" rx="15" fill="#fff" opacity=".9"/><rect x="82" y="225" width="123" height="31" rx="15" fill="#fff" opacity=".9"/><rect x="82" y="297" width="92" height="31" rx="15" fill="#fff" opacity=".9"/><polygon points="317,61 184,287 266,287 215,451 369,205 287,205 338,61" fill="#F2A516" stroke="#0b3d86" stroke-width="13" stroke-linejoin="round"/></svg>Power <b>Tax</b></div>
+  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 400" role="img" aria-label="Power Tax"><rect x="4" y="4" width="392" height="392" rx="84" fill="#1E5FC4" stroke="#F2B21B" stroke-width="8"/>
+<rect x="72" y="128" width="130" height="26" rx="13" fill="#fff"/><rect x="72" y="187" width="104" height="26" rx="13" fill="#fff"/><rect x="72" y="246" width="78" height="26" rx="13" fill="#fff"/>
+<polygon points="252,52 148,228 212,228 172,356 292,164 228,164 268,52" fill="#F2B21B" stroke="#0B2E66" stroke-width="10" stroke-linejoin="round"/><path d="M460.83984375 265.0H490.91796875V215.0H517.87109375C550.5859375 215.0 571.484375 196.54296875 571.484375 167.24609375C571.484375 137.94921875 550.9765625 119.4921875 518.26171875 119.4921875H460.83984375ZM490.91796875 189.8046875V144.6875H516.30859375C532.2265625 144.6875 542.08984375 153.37890625 542.08984375 167.24609375C542.08984375 181.11328125 532.2265625 189.8046875 516.30859375 189.8046875Z M626.90625 267.34375C658.25390625 267.34375 679.34765625 245.859375 679.34765625 213.53515625C679.34765625 181.2109375 658.25390625 159.53125 626.90625 159.53125C595.65625 159.53125 574.5625 181.2109375 574.5625 213.53515625C574.5625 245.859375 595.65625 267.34375 626.90625 267.34375ZM626.90625 244.00390625C612.94140625 244.00390625 603.56640625 232.67578125 603.56640625 213.53515625C603.56640625 194.296875 613.0390625 182.87109375 626.90625 182.87109375C640.87109375 182.87109375 650.34375 194.296875 650.34375 213.53515625C650.34375 232.67578125 640.96875 244.00390625 626.90625 244.00390625Z M713.1875 265.0H742.77734375L754.88671875 223.984375C757.42578125 215.29296875 759.76953125 206.11328125 762.11328125 196.93359375C764.45703125 206.11328125 766.80078125 215.29296875 769.2421875 223.984375L781.25390625 265.0H811.0390625L842.77734375 161.875H812.2109375L802.8359375 197.91015625C799.80859375 210.1171875 797.07421875 223.10546875 794.2421875 235.8984375C791.21484375 223.10546875 788.08984375 210.01953125 784.8671875 197.91015625L775.1015625 161.875H749.125L739.26171875 197.91015625C736.0390625 210.1171875 732.9140625 223.203125 729.7890625 235.99609375C726.95703125 223.203125 724.125 210.1171875 721.0 197.91015625L711.52734375 161.875H681.44921875Z M896.44140625 267.34375C921.44140625 267.34375 941.36328125 253.0859375 945.171875 232.578125H918.90234375C916.265625 240.5859375 908.55078125 245.76171875 897.3203125 245.76171875C882.18359375 245.76171875 873.39453125 235.8984375 872.90625 220.6640625H946.24609375V212.94921875C946.24609375 181.50390625 925.8359375 159.53125 895.46484375 159.53125C865.875 159.53125 844.87890625 182.08984375 844.87890625 213.53515625C844.87890625 244.8828125 865.19140625 267.34375 896.44140625 267.34375ZM873.1015625 202.3046875C874.6640625 189.4140625 883.16015625 181.40625 896.05078125 181.40625C909.0390625 181.40625 917.6328125 189.4140625 919.09765625 202.3046875Z M959.67578125 265.0H988.484375V209.140625C988.484375 193.61328125 997.17578125 185.41015625 1008.9921875 185.41015625C1013.875 185.41015625 1019.24609375 185.80078125 1021.39453125 185.8984375V161.38671875C1019.05078125 161.2890625 1016.21875 161.19140625 1012.8984375 161.19140625C999.32421875 161.19140625 991.51171875 167.05078125 987.703125 179.453125H987.41015625V161.875H959.67578125Z " fill="#FFFFFF"/><path d="M1067.39453125 145.2734375H1111.53515625V265.0H1141.61328125V145.2734375H1185.65625V119.4921875H1067.39453125Z M1208.36328125 266.7578125C1224.18359375 266.7578125 1233.0703125 260.5078125 1238.5390625 250.44921875H1238.9296875V265.0H1267.0546875V195.078125C1267.0546875 173.0078125 1250.84375 159.7265625 1222.62109375 159.7265625C1194.30078125 159.7265625 1177.50390625 173.203125 1176.234375 194.4921875H1203.28515625C1203.96875 186.58203125 1211.0 181.11328125 1221.7421875 181.11328125C1232.2890625 181.11328125 1238.63671875 186.38671875 1238.63671875 194.00390625V194.6875C1238.63671875 201.328125 1231.99609375 202.20703125 1213.1484375 204.0625C1191.6640625 206.015625 1172.9140625 212.65625 1172.9140625 235.8984375C1172.9140625 256.50390625 1187.7578125 266.7578125 1208.36328125 266.7578125ZM1216.37109375 246.73828125C1206.703125 246.73828125 1200.453125 242.44140625 1200.453125 235.1171875C1200.453125 226.9140625 1208.265625 223.10546875 1218.12890625 221.640625C1227.40625 220.17578125 1235.51171875 218.80859375 1238.83203125 216.953125V227.3046875C1238.83203125 238.4375 1230.23828125 246.73828125 1216.37109375 246.73828125Z M1276.3828125 265.0H1307.828125L1318.375 249.1796875C1322.18359375 242.9296875 1325.6015625 237.265625 1329.1171875 231.50390625C1332.4375 237.265625 1335.85546875 242.9296875 1339.56640625 249.1796875L1349.91796875 265.0H1381.4609375L1345.03515625 211.77734375L1379.80078125 161.875H1348.84375L1339.56640625 176.328125C1335.85546875 182.28515625 1332.6328125 187.8515625 1329.41015625 193.41796875C1326.1875 187.8515625 1322.96484375 182.28515625 1319.44921875 176.328125L1310.3671875 161.875H1278.921875L1313.296875 212.4609375Z" fill="#F2B21B"/></svg></div>
   <a class="dash" id="dashlink" href="https://mldcpafirm-dashboard.azurewebsites.net/" title="Back to the MLD CPA firm dashboard"><span aria-hidden="true">&#8592;</span> Dashboard</a>
   <div class="cur" id="cur"></div>
   <div class="who" id="who"></div>
@@ -861,7 +863,7 @@ function vDocs(){const r=cur();if(!r)return needReturn("documents");const c=clie
   <div class="row"><label class="btn" for="upl">Upload from computer…</label><input type="file" id="upl" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.json,.xlsx,.docx">
   <button class="btn" data-act="sync" ${rf?.uri&&mcp?"":"disabled"}>⇅ Sync with Teams</button></div></div>
   ${!mcp?`<p class="note">Microsoft 365 isn't available in this view, so the Teams folder can't be shown. Uploads from your computer still work.</p>`:""}
-  ${!sample?`<p class="note">AI analysis isn't available in this view (Claude access wasn't granted to this page).</p>`:""}
+  ${!sample?`<p class="note">AI analysis isn't available in this view (AI access wasn't granted to this page).</p>`:""}
   <div class="grid2">
   <div class="panel"><div class="spread"><h2>Tax file tree</h2>${r.lastSync?`<span class="small muted">Last sync ${new Date(r.lastSync).toLocaleString()}</span>`:""}</div>
    ${rf?.uri?`<div class="tree"><ul><li><div class="node"><button class="tw" data-act="refreshtree">⟳</button>📁 <b class="nm">${esc(rf.name||"Teams folder")}</b>${rf.webUrl?`<a class="small" href="${esc(rf.webUrl)}" target="_blank" rel="noopener">Open ↗</a>`:""}</div><ul>${treeHTML(rf.uri)}</ul></li></ul></div>
@@ -871,7 +873,7 @@ function vDocs(){const r=cur();if(!r)return needReturn("documents");const c=clie
    <div class="tree"><ul>${docs.map(d=>`<li><div class="node"><input type="checkbox" data-act="dsel" data-v="${d.id}" ${UI.dsel.has(d.id)?"checked":""} aria-label="Select"> <span class="nm" title="${esc(d.name)}">${esc(d.name)}</span>${d.remoteUri?'<span class="badge teams">TEAMS</span>':""}${d.assetId||UI.blobs[d.id]?'<span class="badge local">LOCAL</span>':""}${d.ai?`<span class="badge ai">${esc(d.ai.docType||"AI")}</span>`:""}${d.missing?'<span class="badge" title="No longer in the Teams folder">MISSING</span>':""}${d.remoteWebUrl?`<a class="small" href="${esc(d.remoteWebUrl)}" target="_blank" rel="noopener">↗</a>`:""}<button class="btn sm" data-act="deldoc" data-v="${d.id}" aria-label="Remove from index">✕</button></div></li>`).join("")||'<li class="muted small">No documents yet. Upload files or sync from Teams.</li>'}</ul></div>
    <p class="small muted">Sync sends Power Tax uploads to the matching Power Tax section folder in Teams and brings in new client files (Permanent information stays in Teams).</p></div>
   <div class="stack"><div class="panel"><h2>AI preliminary return</h2>
-   <p class="small">Select documents (Teams files and/or uploads), then let Claude read them and map amounts to ${esc(FORMS[r.form].name)} lines. Nothing changes on the return until you approve the values.</p>
+   <p class="small">Select documents (Teams files and/or uploads), then let AI read them and map amounts to ${esc(FORMS[r.form].name)} lines. Nothing changes on the return until you approve the values.</p>
    <div class="row"><button class="btn ai" data-act="analyze" ${sample&&UI.dsel.size&&!UI.ai.busy?"":"disabled"}>${UI.ai.busy?'<span class="spin"></span> Analyzing…':"Analyze "+UI.dsel.size+" selected"}</button>
    <button class="btn" data-act="aireview" ${sample&&!UI.ai.busy?"":"disabled"}>AI review of return</button></div>
    ${UI.ai.log?`<p class="small muted" style="white-space:pre-wrap">${esc(UI.ai.log)}${UI.ai.busy?`<span class="ai-elapsed">${UI.aiElapsed?" ("+esc(UI.aiElapsed)+")":""}</span>`:""}</p>`:""}</div>
@@ -932,7 +934,7 @@ async function analyze(){const r=cur();if(!r||!sample)return;const picks=[];
   for(const d of picks){UI.ai.log=`Reading ${d.name}…`;render();
     try{const ct=await docContent(d);if(ct.err)throw new Error(ct.err);const imgs=(ct.images||[]).slice(0,maxImg);
       if(!ct.text&&!imgs.length)throw new Error(ct.images?.length&&!maxImg?"This document is a scan and image analysis isn't available in this view.":"No readable content found.");
-      UI.ai.log=`Claude is analyzing ${d.name}${(ct.text||"").length>AI_PART_CHARS?" in parts":""}…`;render();
+      UI.ai.log=`AI is analyzing ${d.name}${(ct.text||"").length>AI_PART_CHARS?" in parts":""}…`;render();
       const prompt=`You are a careful data-entry assistant at a CPA firm preparing a ${FORMS[r.form].name} (${FORMS[r.form].d}) for tax year ${r.year}${(r.states||[]).length?", with state returns for "+r.states.join(", "):""}.
 Read the client source document below and extract only values that are actually printed on it. Map each value to one of the return field keys listed. If a document shows a value for a different tax year, still extract it but add a note.
 Return JSON only, exactly this shape:
@@ -943,11 +945,11 @@ ${cat}
 Document name: ${d.name}
 `;
       const units=aiUnits(ct,imgs);let done=0;
-      const j=mergeAI(await runChunks(units.length,async i=>{const u=units[i];const res=await sample.json(prompt+(units.length>1?`\nThis is ${u.label} (part ${i+1} of ${units.length}) of the document. Extract only what appears in this part.\n`:"")+(u.text?"Document text:\n"+u.text:"The document is attached as image(s)."),{images:u.images?.length?u.images:undefined,modelTier:"complex"});done++;if(units.length>1){UI.ai.log=`Claude is analyzing ${d.name}: ${done} of ${units.length} parts done…`;render()}return res},3));
+      const j=mergeAI(await runChunks(units.length,async i=>{const u=units[i];const res=await sample.json(prompt+(units.length>1?`\nThis is ${u.label} (part ${i+1} of ${units.length}) of the document. Extract only what appears in this part.\n`:"")+(u.text?"Document text:\n"+u.text:"The document is attached as image(s)."),{images:u.images?.length?u.images:undefined,modelTier:"complex"});done++;if(units.length>1){UI.ai.log=`AI is analyzing ${d.name}: ${done} of ${units.length} parts done…`;render()}return res},3));
       const af=allFields(r);const fields=(j.fields||[]).filter(f=>af.some(x=>x.key===f.key)).map(f=>{const def=af.find(x=>x.key===f.key);return{...f,value:def.type==="money"?n(f.value):f.value,labelText:def.label,accept:true}});
       out.push({docId:d.id,name:d.name,docType:j.docType,summary:j.summary,confidence:j.confidence,fields,notes:j.notes||[]});
       d.ai={docType:j.docType||"",issuer:j.issuer||"",summary:j.summary||"",at:Date.now(),n:fields.length};
-    }catch(e){out.push({docId:d.id,name:d.name,error:e.code==="not_granted"?"Claude access was declined for this page.":e.code==="rate_limited"?"Too many AI requests right now. Wait a minute and try again.":(e.message||String(e))})}}
+    }catch(e){out.push({docId:d.id,name:d.name,error:e.code==="not_granted"?"AI access was declined for this page.":e.code==="rate_limited"?"Too many AI requests right now. Wait a minute and try again.":(e.message||String(e))})}}
   UI.ai.results=[...UI.ai.results,...out];UI.ai.busy=false;UI.ai.log=`Analyzed ${picks.length} document(s). Review the proposed values below.`;put("returns",r.id,r);}
 function applyAI(){const r=cur();if(!r)return;const af=allFields(r);const sums={},sets={};
   UI.ai.results.forEach(x=>(x.fields||[]).forEach(f=>{if(!f.accept)return;const def=af.find(a=>a.key===f.key);if(!def)return;if(def.type==="money")sums[f.key]=(sums[f.key]||0)+n(f.value);else if(sets[f.key]===undefined)sets[f.key]=f.value}));
@@ -958,7 +960,7 @@ function applyAI(){const r=cur();if(!r)return;const af=allFields(r);const sums={
   const keys=[...Object.keys(sums),...Object.keys(sets)];r.ai={fields:[...new Set([...(r.ai?.fields||[]),...keys])],reviewed:false,at:Date.now()};
   if(["Setup","Awaiting docs","Preparation"].includes(stat(r)))r.status="AI draft – review";
   UI.ai.results=[];UI.tab="return";UI.sec="summary";put("returns",r.id,r,{now:true});toast(`Preliminary return built from ${keys.length} values. Review the purple fields.`)}
-async function aiReview(){const r=cur();if(!r||!sample)return;UI.ai.busy=true;UI.ai.log="Claude is reviewing the return…";render();
+async function aiReview(){const r=cur();if(!r||!sample)return;UI.ai.busy=true;UI.ai.log="AI is reviewing the return…";render();
   const d={...(r.data||{})};["tp_ssn","sp_ssn","ein","dd_routing","dd_account","tin"].forEach(k=>{if(d[k])d[k]="[redacted]"});
   const c=compute(r);try{const j=await sample.json(`You are a senior tax reviewer at a CPA firm. Review this preliminary ${FORMS[r.form].name} for tax year ${r.year} prepared in Power Tax. Look for missing items, inconsistent amounts, likely-missed deductions or credits, state filing issues and due-date risks. Be specific and brief.
 Return JSON only: {"memo":"3-6 sentence review memo","issues":[{"severity":"high|medium|low","text":"..."}]}
@@ -968,7 +970,7 @@ States: ${JSON.stringify(c.states.map(s=>({state:s.code,bal:Math.round(s.bal)}))
 Documents on file: ${JSON.stringify((r.docs||[]).map(x=>x.ai?.docType||x.name))}
 Engine notes: ${JSON.stringify(c.notes)}`,{modelTier:"complex"});
     r.aiReview={memo:j.memo||"",issues:j.issues||[],at:Date.now()};UI.ai.log="Review saved to the return summary.";UI.ai.busy=false;UI.tab="return";UI.sec="summary";put("returns",r.id,r,{now:true})}
-  catch(e){UI.ai.busy=false;UI.ai.log="";toast(e.code==="not_granted"?"Claude access was declined for this page.":"AI review failed: "+(e.message||e.code),true);render()}}
+  catch(e){UI.ai.busy=false;UI.ai.log="";toast(e.code==="not_granted"?"AI access was declined for this page.":"AI review failed: "+(e.message||e.code),true);render()}}
 
 // ---------- bidirectional sync ----------
 async function ensureFolders(r){const cf=clientOf(r).folder;if(!cf?.uri)throw new Error("Link a Teams folder for this client first.");if(r.folder?.src?.itemId)return r.folder;
@@ -1026,7 +1028,7 @@ function vAdmin(){const adm=isAdmin();const F=S.firm||{};const preps=Object.valu
    ${preps.length?`<div class="tablewrap"><table><thead><tr><th>Name</th><th>PTIN</th><th>Credential</th><th>Role</th><th>Email</th><th>States</th><th class="r">Open</th><th class="r">Due ≤30d</th><th class="r">Reviewing</th><th class="r">Filed</th><th></th></tr></thead><tbody>
    ${preps.map(p=>{const l=load(p);const ok=/^P\d{8}$/.test(p.ptin||"");return`<tr><td><b>${esc(p.name)}</b>${p.active===false?' <span class="badge">INACTIVE</span>':""}${p.userId&&p.userId===myId?' <span class="badge local">YOU</span>':""}</td><td class="mono ${ok?"":"bad"}">${esc(p.ptin||"missing")}${p.ptinExp?`<div class="small muted">exp ${esc(p.ptinExp)}</div>`:""}</td><td>${esc(p.cred||"")}</td><td>${esc(p.role||"Preparer")}</td><td>${esc(p.email||"")}</td><td>${esc(p.states||"")}</td><td class="r num">${l.open}</td><td class="r num ${l.soon?"warnc":""}">${l.soon}</td><td class="r num">${l.rev}</td><td class="r num">${l.filed}</td>
    <td class="row" style="flex-wrap:nowrap">${adm?`<button class="btn sm" data-act="editprep" data-v="${p.id}">Edit</button>`:""}${MODE==="shared"&&myId&&p.userId!==myId&&(adm||!p.userId)?`<button class="btn sm" data-act="linkme" data-v="${p.id}">This is me</button>`:""}<button class="btn sm" data-act="viewprep" data-v="${p.id}">Files</button></td></tr>`}).join("")}</tbody></table></div>`:`<div class="empty" style="padding:18px"><p>No preparers yet. Add each preparer with their PTIN so returns can be assigned and signed.</p></div>`}
-   <p class="small muted">PTIN format is P followed by 8 digits. “This is me” links a preparer to your Claude account so “My files” works.</p></div>
+   <p class="small muted">PTIN format is P followed by 8 digits. “This is me” links a preparer to your account so “My files” works.</p></div>
   <div class="panel"><h2>Data</h2><div class="row"><button class="btn" data-act="exportall">Export all data (.json)</button><button class="btn" data-act="seed" ${adm?"":"disabled"}>Load sample files</button><button class="btn danger" data-act="clearsamples" ${adm?"":"disabled"}>Remove sample files</button></div>
    <p class="small muted">${MODE==="shared"?"Files are kept in this artifact's shared store, visible to everyone the artifact is shared with in your organization.":"Local mode: files are stored only in this browser."} Taxpayer SSNs and bank numbers entered here are visible to those people too.</p></div>`}
 
@@ -1055,7 +1057,7 @@ function mNew(mode){if(mode)UI.nr.mode=mode;const m=UI.nr.mode;const cl=Object.v
      <label class="chk"><input type="checkbox" id="n_rollamts"> Also copy last year's amounts as starting estimates</label>`
      :`<div class="empty" style="padding:16px">No prior-year returns in Power Tax yet. Import a prior-year PDF instead.</div>`}
   else{const p=UI.nr.pdf;
-    body=`<p class="small">Upload last year's return (any preparer's PDF, even a scan). Claude reads it and fills in the client profile, filing information, dependents, owners and states, then rolls it forward one year. Prior-year figures and carryovers are kept for comparison. You review everything before the return is created.</p>
+    body=`<p class="small">Upload last year's return (any preparer's PDF, even a scan). AI reads it and fills in the client profile, filing information, dependents, owners and states, then rolls it forward one year. Prior-year figures and carryovers are kept for comparison. You review everything before the return is created.</p>
     ${!sample?`<p class="note">AI reading isn't available in this view, so the PDF can't be analyzed. Use manual entry instead.</p>`:""}
     <div class="row"><label class="btn" for="n_pdf">${p?.file?"Choose a different PDF…":"Choose PDF…"}</label><input type="file" id="n_pdf" accept=".pdf,application/pdf,image/*" hidden>${p?.file?`<span class="small">${esc(p.file.name)} · ${(p.file.size/1024).toFixed(0)} KB</span>`:""}</div>
     ${p?.busy?`<p class="note ai"><span class="spin"></span> ${esc(p.busy)}<span class="ai-elapsed">${UI.aiElapsed?" ("+esc(UI.aiElapsed)+")":""}</span></p>`:""}${p?.err?`<p class="note bad">${esc(p.err)}</p>`:""}
@@ -1072,7 +1074,7 @@ async function readPriorPdf(file){UI.nr.pdf={file,busy:"Reading the PDF…"};mNe
   try{let ct;if(file.type.startsWith("image/"))ct={images:[await shrink(file)]};else ct=await pdfData(await file.arrayBuffer(),400,12);if(ct.err)throw new Error(ct.err);
     let lim={};try{lim=await sample.limits()}catch{}const imgs=(ct.images||[]).slice(0,lim?.images?.maxCount?12:0);
     if(!ct.text&&!imgs.length)throw new Error(ct.images?.length?"This PDF is a scan and image reading isn't available in this view.":"No readable content in this PDF.");
-    UI.nr.pdf.busy="Claude is reading the prior-year return…";mNew();
+    UI.nr.pdf.busy="AI is reading the prior-year return…";mNew();
     const HEAD=`You are setting up a client at a CPA firm from their PRIOR-YEAR tax return. Read the return below (it may include federal and state forms and schedules) and extract the client profile and figures needed to prepare next year's return. Only report what is printed; use null when absent.
 Return JSON only, in this shape:
 {"form":"one of ${Object.keys(FORMS).join(", ")}","taxYear":2024,"confidence":0.0,
@@ -1089,10 +1091,10 @@ Return JSON only, in this shape:
 "notes":["items the preparer should follow up on, e.g. estimated payments, elections, missing schedules"]}
 `;
     const units=aiUnits(ct,imgs,Math.max(1,Math.min(AI_PART_PAGES,lim?.images?.maxCount||AI_PART_PAGES)));let done=0;
-    UI.nr.pdf.busy=units.length>1?`Claude is reading the return in ${units.length} parts (0 done)…`:"Claude is reading the prior-year return…";mNew();
+    UI.nr.pdf.busy=units.length>1?`AI is reading the return in ${units.length} parts (0 done)…`:"AI is reading the prior-year return…";mNew();
     const j=mergeAI(await runChunks(units.length,async i=>{const u=units[i];
       const res=await sample.json(HEAD+(units.length>1?`\nThis is ${u.label} (part ${i+1} of ${units.length}) of the return. Extract only what appears in this part and use null for anything not shown here.\n`:"")+(u.text?"Return text:\n"+u.text:"The return is attached as images."),{images:u.images?.length?u.images:undefined,modelTier:"complex"});
-      done++;if(units.length>1&&UI.nr.pdf){UI.nr.pdf.busy=`Claude is reading the return in ${units.length} parts (${done} done)…`;if($("#overlay .modal"))mNew()}return res},3));
+      done++;if(units.length>1&&UI.nr.pdf){UI.nr.pdf.busy=`AI is reading the return in ${units.length} parts (${done} done)…`;if($("#overlay .modal"))mNew()}return res},3));
     const fam=FORMS[j.form]?.fam||"ind";const d={};const tp=j.taxpayer||{},sp=j.spouse||{},en=j.entity||{};const put2=(k,v)=>{if(v!==null&&v!==undefined&&v!=="")d[k]=v};
     put2("addr",j.address);put2("city",j.city);put2("state",j.state);put2("zip",j.zip);
     if(fam==="ind"){put2("filing_status",FSMAP[String(j.filingStatus||"").toLowerCase()]);put2("tp_first",tp.first);put2("tp_last",tp.last);put2("tp_ssn",tp.ssn);put2("tp_dob",tp.dob);put2("tp_occ",tp.occupation);put2("sp_first",sp.first);put2("sp_last",sp.last);put2("sp_ssn",sp.ssn);put2("sp_dob",sp.dob);put2("email",j.email);put2("phone",j.phone);
@@ -1103,7 +1105,7 @@ Return JSON only, in this shape:
       if((j.owners||[]).length)d.owners=j.owners.map(o=>({name:o.name||"",tin:o.tin||"",pct:n(o.pct)}));if(fam==="c")put2("prior_overpay",n(j.prior?.estimatedPaymentsAppliedToNextYear)||null)}
     j._data=d;j._client={name:j.clientName||en.name||"",tin:j.tin||tp.ssn||en.ein||"",email:j.email||"",phone:j.phone||"",addr:j.address||"",city:j.city||"",st:j.state||"",zip:j.zip||""};
     UI.nr.pdf={file,res:j}}
-  catch(e){UI.nr.pdf={file,err:e.code==="not_granted"?"Claude access was declined for this page.":e.code==="invalid_json"?"Claude couldn't read this return clearly. Try a clearer PDF or use manual entry.":(e.message||String(e))}}
+  catch(e){UI.nr.pdf={file,err:e.code==="not_granted"?"AI access was declined for this page.":e.code==="invalid_json"?"The AI couldn't read this return clearly. Try a clearer PDF or use manual entry.":(e.message||String(e))}}
   if($("#overlay .modal"))mNew()}
 function readClientFields(){const g=k=>($("#n_c"+k)?.value||"").trim();return{name:g("name"),tin:g("tin"),email:g("email"),phone:g("phone"),addr:g("addr"),city:g("city"),st:g("st"),zip:g("zip")}}
 function newClient(c){const id=uid();put("clients",id,{id,...c,createdAt:Date.now()},{now:true,silent:true});return id}
@@ -1414,7 +1416,7 @@ const _mClient=mClient;mClient=function(){_mClient();if(!can("clients.pii")){con
 
 // ---------- profiles for linked accounts ----------
 UI.prof={};async function loadProfiles(ids){ids=ids.filter(i=>i&&!(i in UI.prof));if(!ids.length||!user?.profiles)return;try{const ps=await user.profiles(ids);ids.forEach(i=>UI.prof[i]=ps?.[i]?.name||"")}catch{ids.forEach(i=>UI.prof[i]="")}if(UI.tab==="admin")render()}
-const pname=id=>UI.prof[id]||"a Claude account";
+const pname=id=>UI.prof[id]||"a signed-in account";
 
 // ===================== ADMIN VIEW =====================
 UI.adm="users";
@@ -1437,7 +1439,7 @@ function aUsers(){const preps=Object.values(S.preparers).sort((a,b)=>(a.name||""
    <td class="small">${ro?.perms?.["files.viewAll"]?"All clients (role)":"Assigned"}${(p.clientIds||[]).length?` + ${p.clientIds.length} shared`:""}</td>
    <td class="r num">${l.open}</td><td class="r num ${l.soon?"warnc":""}">${l.soon}</td><td class="r num">${l.rev}</td>
    <td class="row" style="flex-wrap:nowrap"><button class="btn sm" data-act="editprep" data-v="${p.id}">Edit</button><button class="btn sm" data-act="viewprep" data-v="${p.id}">Files</button></td></tr>`}).join("")}</tbody></table></div>`:`<div class="empty" style="padding:18px"><p>No users yet. Add each staff member with their role and PTIN.</p></div>`}
-  <p class="small muted">Staff sign in with their own Claude account, then pick their name under Tax files to request access, and you approve it here. Artifact owners and editors are always administrators. PTIN format: P followed by 8 digits.</p></div>`}
+  <p class="small muted">Staff sign in with their own account, then pick their name under Tax files to request access, and you approve it here. Artifact owners and editors are always administrators. PTIN format: P followed by 8 digits.</p></div>`}
 function aRoles(){const rs=Object.values(rolesAll());const users=Object.values(S.preparers);
   return`<div class="panel"><div class="spread"><div><h2>Roles & permissions</h2><p class="small muted" style="margin:0">Tick what each role can do. Changes apply immediately to everyone with that role.</p></div><button class="btn primary" data-act="addrole">Add role</button></div>
   <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th style="min-width:260px">Permission</th>${rs.map(r=>`<th style="text-align:center;white-space:normal;min-width:96px">${esc(r.name)}<div class="small muted" style="text-transform:none;letter-spacing:0;font-weight:400">${users.filter(u=>roleOf(u)?.id===r.id).length} users</div></th>`).join("")}</tr></thead><tbody>
@@ -1542,7 +1544,7 @@ const _boot=boot;boot=async function(){await _boot();if(!db)return;
 
 // ===================== AZURE HOSTING ADAPTER =====================
 // When Power Tax runs on Azure Static Web Apps (not inside claude.ai), this provides the same
-// capability interface the app uses in claude.ai: db (Cosmos DB via /api/data), user, sample (Claude via /api/ai),
+// capability interface the app uses in claude.ai: db (Cosmos DB via /api/data), user, sample (AI via /api/ai),
 // downloads and assets (Blob Storage via /api/files). Teams/SharePoint are claude.ai-only for now.
 const AZ={on:false,principal:null,me:null};
 async function azFetch(url,opt={}){const r=await fetch(url,{credentials:"same-origin",cache:"no-store",...opt,headers:{"Content-Type":"application/json",...(opt.headers||{})}});
@@ -1581,7 +1583,7 @@ function makeAzureSample(){let lim=null;
         while(true){await new Promise(r=>setTimeout(r,2500));const secs=Math.round((Date.now()-t0)/1000);document.dispatchEvent(new CustomEvent("pt-ai-progress",{detail:{secs,limit:j.timeLimitSeconds||300}}));
           let s;try{s=await azFetch(`/api/ai/jobs/${j.jobId}`)}catch(e){if(e.code==="signed_out")throw e;if(Date.now()-t0>limit)throw e;continue}
           if(s.status==="done"){j=s;break}if(s.status==="error"){const e=new Error(s.error||"AI reading failed.");e.code="tool_error";throw e}
-          if(Date.now()-t0>limit){const m=Math.round((j.timeLimitSeconds||600)/60);const e=new Error(`Claude didn't finish this part within ${m>=1?m+" minute"+(m>1?"s":""):(j.timeLimitSeconds+" seconds")}. Try again.`);e.code="timeout";throw e}}}
+          if(Date.now()-t0>limit){const m=Math.round((j.timeLimitSeconds||600)/60);const e=new Error(`The AI didn't finish this part within ${m>=1?m+" minute"+(m>1?"s":""):(j.timeLimitSeconds+" seconds")}. Try again.`);e.code="timeout";throw e}}}
       document.dispatchEvent(new CustomEvent("pt-ai-progress",{detail:{done:true}}));opts.onText?.({text:j.text,delta:j.text});return{text:j.text,truncated:!!j.truncated}}
     catch(e){document.dispatchEvent(new CustomEvent("pt-ai-progress",{detail:{done:true}}));const err={code:e.code==="permission_denied"?"not_granted":e.code,message:e.message};throw err}}
   const f=(input,opts)=>call(input,opts);
@@ -1612,7 +1614,7 @@ async function detectAzure(){if(window.claude?.use)return false;if(!/^https?:$/.
     window.claude={use:async nm=>caps[nm]??null};return true}
   catch(e){if(AZ.on)toast("Couldn't reach the Power Tax server: "+e.message,true);return AZ.on}}
 
-// elapsed-time display while Claude reads (Azure background jobs)
+// elapsed-time display while AI reads (Azure background jobs)
 document.addEventListener("pt-ai-progress",e=>{const d=e.detail||{};const txt=d.done?"":`${Math.floor(d.secs/60)}:${String(d.secs%60).padStart(2,"0")} elapsed · up to ${Math.round(d.limit/60)} minutes`;UI.aiElapsed=txt;document.querySelectorAll(".ai-elapsed").forEach(x=>x.textContent=txt?" ("+txt+")":"")});
 // Azure: posting to a Teams channel goes through that channel's Workflow link ("Post to a channel when a webhook request is received").
 const _vOrganizerBase=vOrganizer;vOrganizer=function(){let h=_vOrganizerBase();const r=cur();const c=clientOf(r);if(!AZ.on||!r||!c.team?.channelId)return h;
@@ -1623,7 +1625,7 @@ document.addEventListener("change",e=>{const el=e.target;if(!el.dataset?.wf)retu
   const v=el.value.trim();if(v&&!/^https:\/\/[^\s]+$/.test(v)){toast("Paste the full https:// link from the Teams Workflow.",true);return}
   const c=S.clients[el.dataset.wf];c.team={...c.team,workflowUrl:v};put("clients",c.id,c,{now:true});audit("Teams Workflow link "+(v?"set":"removed"),c.name);toast(v?"Workflow link saved":"Workflow link removed")});
 // ===================== SIGN IN / SIGN OUT =====================
-// claude.ai: your Claude account identifies you; "Log out" ends the Power Tax session on this browser (optional PIN to sign back in).
+// claude.ai: your account identifies you; "Log out" ends the Power Tax session on this browser (optional PIN to sign back in).
 // Azure: Microsoft sign-in (Static Web Apps); "Log out" signs you out of Microsoft for this site.
 // Browser-only copy: pick your user and enter your PIN; with no users yet, the first person sets the firm up.
 const AUTH={provider:"local",ready:false,signedIn:false,locked:false,uid:null,err:"",lastAct:Date.now()};
@@ -1637,7 +1639,7 @@ function activeUsers(){return Object.values(S.preparers).filter(p=>p.active!==fa
 function mePrep(){if(AUTH.provider==="local")return S.preparers[AUTH.uid]||null;return Object.values(S.preparers).find(p=>p.userId&&p.userId===myId)||null}
 function fullAccess(){if(AUTH.provider==="local")return!activeUsers().length||(AUTH.setup&&!AUTH.uid)||roleOf(mePrep())?.id==="administrator";return isOwnerEditor||roleOf(mePrep())?.id==="administrator"}
 function roleName(){if(AUTH.provider==="local"&&!AUTH.uid&&(AUTH.setup||!activeUsers().length))return"Setup";if(AUTH.provider!=="local"&&isOwnerEditor&&!mePrep())return"Owner";const p=mePrep();if(!p)return"No access";if(p.active===false)return"Inactive";return roleOf(p)?.name||"Preparer"}
-function accountLabel(){const p=mePrep();if(p)return p.name;if(AUTH.provider==="azure")return AZ.principal?.email||"Microsoft account";if(AUTH.provider==="claude")return"Claude account";return"Setup"}
+function accountLabel(){const p=mePrep();if(p)return p.name;if(AUTH.provider==="azure")return AZ.principal?.email||"Microsoft account";if(AUTH.provider==="claude")return"Signed-in account";return"Setup"}
 
 function signIn(uid){AUTH.setup=!uid&&AUTH.provider==="local";AUTH.uid=uid||null;AUTH.signedIn=true;AUTH.locked=false;AUTH.err="";AUTH.lastAct=Date.now();sessSet({uid:AUTH.uid,who:myId||"",setup:AUTH.setup,at:Date.now()});render();audit("Signed in",accountLabel())}
 function logOut(){audit("Signed out",accountLabel());if(AUTH.provider==="azure"){sessSet(null);
@@ -1649,13 +1651,15 @@ async function tryPin(p,pin){if(!p?.pinHash)return true;if(!pin){AUTH.err="Enter
 
 function loginHTML(){const P=AUTH.provider;const F=S.firm||{};const locked=AUTH.locked;const me=mePrep();
   const card=(inner)=>`<div style="min-height:60vh;display:flex;align-items:center;justify-content:center"><div class="panel" style="width:min(440px,100%);padding:28px">
-   <div class="row" style="gap:10px;margin-bottom:6px"><svg viewBox="0 0 512 512" width="34" height="34" aria-hidden="true"><rect width="512" height="512" rx="102" fill="#0b3d86"/><rect x="82" y="154" width="154" height="31" rx="15" fill="#fff" opacity=".9"/><rect x="82" y="225" width="123" height="31" rx="15" fill="#fff" opacity=".9"/><rect x="82" y="297" width="92" height="31" rx="15" fill="#fff" opacity=".9"/><polygon points="317,61 184,287 266,287 215,451 369,205 287,205 338,61" fill="#F2A516" stroke="#0b3d86" stroke-width="13" stroke-linejoin="round"/></svg><h1 style="margin:0">${locked?"Session locked":"Sign in to Power Tax"}</h1></div>
+   <div style="margin-bottom:14px"><svg style="height:44px;width:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 400" role="img" aria-label="Power Tax"><rect x="4" y="4" width="392" height="392" rx="84" fill="#1E5FC4" stroke="#F2B21B" stroke-width="8"/>
+<rect x="72" y="128" width="130" height="26" rx="13" fill="#fff"/><rect x="72" y="187" width="104" height="26" rx="13" fill="#fff"/><rect x="72" y="246" width="78" height="26" rx="13" fill="#fff"/>
+<polygon points="252,52 148,228 212,228 172,356 292,164 228,164 268,52" fill="#F2B21B" stroke="#0B2E66" stroke-width="10" stroke-linejoin="round"/><path d="M460.83984375 265.0H490.91796875V215.0H517.87109375C550.5859375 215.0 571.484375 196.54296875 571.484375 167.24609375C571.484375 137.94921875 550.9765625 119.4921875 518.26171875 119.4921875H460.83984375ZM490.91796875 189.8046875V144.6875H516.30859375C532.2265625 144.6875 542.08984375 153.37890625 542.08984375 167.24609375C542.08984375 181.11328125 532.2265625 189.8046875 516.30859375 189.8046875Z M626.90625 267.34375C658.25390625 267.34375 679.34765625 245.859375 679.34765625 213.53515625C679.34765625 181.2109375 658.25390625 159.53125 626.90625 159.53125C595.65625 159.53125 574.5625 181.2109375 574.5625 213.53515625C574.5625 245.859375 595.65625 267.34375 626.90625 267.34375ZM626.90625 244.00390625C612.94140625 244.00390625 603.56640625 232.67578125 603.56640625 213.53515625C603.56640625 194.296875 613.0390625 182.87109375 626.90625 182.87109375C640.87109375 182.87109375 650.34375 194.296875 650.34375 213.53515625C650.34375 232.67578125 640.96875 244.00390625 626.90625 244.00390625Z M713.1875 265.0H742.77734375L754.88671875 223.984375C757.42578125 215.29296875 759.76953125 206.11328125 762.11328125 196.93359375C764.45703125 206.11328125 766.80078125 215.29296875 769.2421875 223.984375L781.25390625 265.0H811.0390625L842.77734375 161.875H812.2109375L802.8359375 197.91015625C799.80859375 210.1171875 797.07421875 223.10546875 794.2421875 235.8984375C791.21484375 223.10546875 788.08984375 210.01953125 784.8671875 197.91015625L775.1015625 161.875H749.125L739.26171875 197.91015625C736.0390625 210.1171875 732.9140625 223.203125 729.7890625 235.99609375C726.95703125 223.203125 724.125 210.1171875 721.0 197.91015625L711.52734375 161.875H681.44921875Z M896.44140625 267.34375C921.44140625 267.34375 941.36328125 253.0859375 945.171875 232.578125H918.90234375C916.265625 240.5859375 908.55078125 245.76171875 897.3203125 245.76171875C882.18359375 245.76171875 873.39453125 235.8984375 872.90625 220.6640625H946.24609375V212.94921875C946.24609375 181.50390625 925.8359375 159.53125 895.46484375 159.53125C865.875 159.53125 844.87890625 182.08984375 844.87890625 213.53515625C844.87890625 244.8828125 865.19140625 267.34375 896.44140625 267.34375ZM873.1015625 202.3046875C874.6640625 189.4140625 883.16015625 181.40625 896.05078125 181.40625C909.0390625 181.40625 917.6328125 189.4140625 919.09765625 202.3046875Z M959.67578125 265.0H988.484375V209.140625C988.484375 193.61328125 997.17578125 185.41015625 1008.9921875 185.41015625C1013.875 185.41015625 1019.24609375 185.80078125 1021.39453125 185.8984375V161.38671875C1019.05078125 161.2890625 1016.21875 161.19140625 1012.8984375 161.19140625C999.32421875 161.19140625 991.51171875 167.05078125 987.703125 179.453125H987.41015625V161.875H959.67578125Z " fill="#0B2E66"/><path d="M1067.39453125 145.2734375H1111.53515625V265.0H1141.61328125V145.2734375H1185.65625V119.4921875H1067.39453125Z M1208.36328125 266.7578125C1224.18359375 266.7578125 1233.0703125 260.5078125 1238.5390625 250.44921875H1238.9296875V265.0H1267.0546875V195.078125C1267.0546875 173.0078125 1250.84375 159.7265625 1222.62109375 159.7265625C1194.30078125 159.7265625 1177.50390625 173.203125 1176.234375 194.4921875H1203.28515625C1203.96875 186.58203125 1211.0 181.11328125 1221.7421875 181.11328125C1232.2890625 181.11328125 1238.63671875 186.38671875 1238.63671875 194.00390625V194.6875C1238.63671875 201.328125 1231.99609375 202.20703125 1213.1484375 204.0625C1191.6640625 206.015625 1172.9140625 212.65625 1172.9140625 235.8984375C1172.9140625 256.50390625 1187.7578125 266.7578125 1208.36328125 266.7578125ZM1216.37109375 246.73828125C1206.703125 246.73828125 1200.453125 242.44140625 1200.453125 235.1171875C1200.453125 226.9140625 1208.265625 223.10546875 1218.12890625 221.640625C1227.40625 220.17578125 1235.51171875 218.80859375 1238.83203125 216.953125V227.3046875C1238.83203125 238.4375 1230.23828125 246.73828125 1216.37109375 246.73828125Z M1276.3828125 265.0H1307.828125L1318.375 249.1796875C1322.18359375 242.9296875 1325.6015625 237.265625 1329.1171875 231.50390625C1332.4375 237.265625 1335.85546875 242.9296875 1339.56640625 249.1796875L1349.91796875 265.0H1381.4609375L1345.03515625 211.77734375L1379.80078125 161.875H1348.84375L1339.56640625 176.328125C1335.85546875 182.28515625 1332.6328125 187.8515625 1329.41015625 193.41796875C1326.1875 187.8515625 1322.96484375 182.28515625 1319.44921875 176.328125L1310.3671875 161.875H1278.921875L1313.296875 212.4609375Z" fill="#F2B21B"/></svg></div><div class="row" style="gap:10px;margin-bottom:6px"><h1 style="margin:0">${locked?"Session locked":"Sign in to Power Tax"}</h1></div>
    <p class="sub">${esc(F.name||"")}${locked&&AUTH.lockReason?` · ${esc(AUTH.lockReason)}`:""}</p><p class="small" style="margin:-8px 0 14px"><a href="https://mldcpafirm-dashboard.azurewebsites.net/">&#8592; Back to the firm dashboard</a></p>${AUTH.err?`<p class="note bad">${esc(AUTH.err)}</p>`:""}${inner}</div></div>`;
   if(!AUTH.ready)return card(`<p class="muted"><span class="spin"></span> Checking your sign-in…</p>`);
   if(P==="azure"){if(!AZ.principal)return card(`${AZ.denied?`<p class="note bad">${esc(AZ.denied)}</p>`:""}<p>${AZ.portal?.enabled?"Sign in with your Microsoft 365 work account, or through Power Firm.":"Use your firm Microsoft 365 account."}</p><a class="btn primary" style="justify-content:center;width:100%" href="/.auth/login/aad?post_login_redirect_uri=/">Sign in with Microsoft</a>${AZ.portal?.enabled&&AZ.portal.signin?`<a class="btn" style="justify-content:center;width:100%;margin-top:8px" href="${esc(AZ.portal.signin)}">Sign in with Power Firm</a>`:""}`);
     return card(`<p>Signed in to Microsoft as <b>${esc(AZ.principal.email||AZ.principal.name)}</b>.</p>${me?.pinHash?`<label class="f"><span>PIN</span><input type="password" inputmode="numeric" id="login_pin" autocomplete="off"></label>`:""}
      <div class="stack" style="margin-top:12px"><button class="btn primary" style="justify-content:center" data-act="login_go">${locked?"Unlock":"Continue"}${me?" as "+esc(me.name):""}</button><a class="btn" style="justify-content:center" href="/.auth/logout?post_logout_redirect_uri=/">Use a different Microsoft account</a></div>`)}
-  if(P==="claude"){return card(`<p>${me?`Your Claude account is linked to <b>${esc(me.name)}</b> (${esc(roleOf(me)?.name||"")}).`:isOwnerEditor?"You own this Power Tax workspace.":"Your Claude account isn't linked to a Power Tax user yet. After you continue, pick your name to ask an administrator for access."}</p>
+  if(P==="claude"){return card(`<p>${me?`Your account is linked to <b>${esc(me.name)}</b> (${esc(roleOf(me)?.name||"")}).`:isOwnerEditor?"You own this Power Tax workspace.":"Your account isn't linked to a Power Tax user yet. After you continue, pick your name to ask an administrator for access."}</p>
      ${me?.pinHash?`<label class="f"><span>PIN</span><input type="password" inputmode="numeric" id="login_pin" autocomplete="off"></label>`:""}<button class="btn primary" style="justify-content:center;width:100%;margin-top:12px" data-act="login_go">${locked?"Unlock":"Sign in"}</button>`)}
   const users=activeUsers().sort((a,b)=>(a.name||"").localeCompare(b.name||""));
   if(!users.length)return card(`<p>No users have been set up yet. Continue to set up the firm, then add users under Administrator › Users and give administrators a PIN.</p><button class="btn primary" style="justify-content:center;width:100%" data-act="login_setup">Set up Power Tax</button><p class="small muted" style="margin-top:12px">This copy stores data only in this browser.</p>`);
@@ -1667,7 +1671,7 @@ function loginHTML(){const P=AUTH.provider;const F=S.firm||{};const locked=AUTH.
 function mAccount(){const p=mePrep();const P=AUTH.provider;
   modal(`<h2>Your account</h2><table class="lines"><tbody>
    <tr><td>Power Tax user</td><td>${esc(p?.name||"Not linked")}</td></tr><tr><td>Role</td><td>${esc(roleName())}</td></tr>
-   <tr><td>Signed in with</td><td>${P==="azure"?"Microsoft – "+esc(AZ.principal?.email||""):P==="claude"?"Claude account":"Power Tax user and PIN (this browser)"}</td></tr>
+   <tr><td>Signed in with</td><td>${P==="azure"?"Microsoft – "+esc(AZ.principal?.email||""):P==="claude"?"Signed-in account":"Power Tax user and PIN (this browser)"}</td></tr>
    ${p?.ptin?`<tr><td>PTIN</td><td class="mono">${esc(p.ptin)}</td></tr>`:""}<tr><td>Auto log-out</td><td>${idleMin()?idleMin()+" minutes of inactivity":"Off"}</td></tr></tbody></table>
    ${p&&P!=="azure"?`<h3 style="font-size:13px;margin:16px 0 6px">${p.pinHash?"Change":"Set"} your PIN</h3><div class="fields"><label class="f"><span>New PIN (4–8 digits)</span><input type="password" inputmode="numeric" id="acc_pin1" autocomplete="new-password"></label><label class="f"><span>Repeat PIN</span><input type="password" inputmode="numeric" id="acc_pin2" autocomplete="new-password"></label></div><button class="btn sm" style="margin-top:8px" data-act="acc_savepin">Save PIN</button>`:""}
    <div class="row" style="justify-content:space-between;margin-top:18px"><button class="btn" data-act="lock">Lock screen</button><div class="row"><button class="btn" data-act="mclose">Close</button><button class="btn danger" data-act="logout">Log out</button></div></div>`)}
@@ -2148,7 +2152,7 @@ function ruleAlerts(r){const out=[];const d=r.data||{},fam=famOf(r),F=S.firm||{}
     if(n(d.dep_ctc)&&!d.dep_list)out.push({severity:"critical",area:"Dependents",text:"Child tax credit claimed but no dependent names/SSNs are listed.",go:"sec:deps",src:"rules"})}
   else if(fam!=="nol"&&fam!=="txf"&&(!d.addr||!d.city||!d.zip))out.push({severity:"critical",area:"Entity information",text:"Entity address is incomplete.",go:"sec:info",src:"rules"});
   return out}
-async function runAlerts(r,useAI){if(!r)return;const items=ruleAlerts(r);UI.alertsBusy=true;UI.alertsMsg=useAI?"Claude is reviewing the return…":"";render();
+async function runAlerts(r,useAI){if(!r)return;const items=ruleAlerts(r);UI.alertsBusy=true;UI.alertsMsg=useAI?"AI is reviewing the return…":"";render();
   let aiSummary="",aiErr="";
   if(useAI&&sample){const d={...(r.data||{})};["tp_ssn","sp_ssn","ein","tin","dd_routing","dd_account","q_ippin_num"].forEach(k=>{if(d[k])d[k]="[on file]"});if(Array.isArray(d.owners))d.owners=d.owners.map(o=>({...o,tin:o.tin?"[on file]":""}));
     const cc=compute(r);const forms=formsFor(r).map(f=>f.id+" = "+f.name);
@@ -2164,7 +2168,7 @@ States: ${JSON.stringify(cc.states.map(s=>({state:s.code,tax:Math.round(s.tax||0
 Documents on file: ${JSON.stringify((r.docs||[]).map(x=>x.ai?.docType||x.name))}
 Rule-check findings already listed: ${JSON.stringify(items.map(i=>i.text))}`,{modelTier:"complex"});
       aiSummary=j.summary||"";(j.items||[]).forEach(i=>{if(!i||!i.text)return;const ids=formsFor(r).map(f=>f.id);items.push({severity:["critical","warning","info"].includes(i.severity)?i.severity:"warning",area:i.area||"Return",text:i.text,fix:i.fix||"",go:ids.includes(i.form)?i.form:"summary",src:"ai"})})}
-    catch(e){aiErr=e.code==="not_granted"?"Claude access was declined for this page.":(e.message||String(e))}}
+    catch(e){aiErr=e.code==="not_granted"?"AI access was declined for this page.":(e.message||String(e))}}
   items.forEach(i=>i.id=hid(i.src+i.text));
   const old=r.alerts||{};r.alerts={at:Date.now(),by:mePrep()?.name||accountLabel?.()||"",fp:fp(r),items,ai:useAI&&!!sample&&!aiErr,aiSummary,aiErr,ack:Object.fromEntries(Object.entries(old.ack||{}).filter(([k])=>items.some(i=>i.id===k))),passed:false};
   UI.alertsBusy=false;UI.alertsMsg="";put("returns",r.id,r,{now:true});audit("Alerts check run",`${clientOf(r).name} ${r.form} ${r.year}: ${items.filter(i=>i.severity==="critical").length} critical, ${items.filter(i=>i.severity==="warning").length} warnings`)}
@@ -2186,7 +2190,7 @@ function vAlerts(){const r=cur();if(!r)return needReturn("alerts");const a=r.ale
    ${st.key==="ready"&&edit?`<div style="margin-top:10px"><button class="btn primary" data-act="alpass">Mark alerts passed</button></div>`:""}${st.key==="passed"&&edit?`<div style="margin-top:8px"><button class="btn sm" data-act="alreopen">Reopen</button></div>`:""}</div>
   ${a?.aiSummary?`<div class="panel" style="margin-bottom:14px"><h2>AI reviewer's assessment</h2><p style="margin:0">${esc(a.aiSummary)}</p></div>`:""}
   ${a?sev.map(([k,title,cls])=>{const list=a.items.filter(i=>i.severity===k);if(!list.length)return"";return`<div class="panel" style="margin-bottom:14px"><h2 class="${cls}">${title} (${list.length})</h2>${list.map(i=>`<div class="spread" style="border-top:1px solid var(--line);padding:9px 0;gap:10px;flex-wrap:nowrap"><div style="min-width:0"><div><span class="badge ${i.src==="ai"?"ai":""}">${i.src==="ai"?"AI":"RULE"}</span> <b>${esc(i.area)}</b></div><div>${esc(i.text)}</div>${i.fix?`<div class="small muted">Fix: ${esc(i.fix)}</div>`:""}</div>
-     <div class="row" style="flex-wrap:nowrap">${k==="warning"&&edit?`<label class="chk small"><input type="checkbox" data-alack="${i.id}" ${a.ack?.[i.id]?"checked":""}> Reviewed</label>`:""}${goBtn(i)}</div></div>`).join("")}</div>`}).join("")+(a.items.length?"":`<div class="note info">No issues found.</div>`):`<div class="empty"><h2>Run the alerts check before filing</h2><p>Claude reviews every form and worksheet for missing information and mistakes, alongside Power Tax's built-in checks. Fix critical issues, acknowledge warnings, then mark alerts passed.</p></div>`}
+     <div class="row" style="flex-wrap:nowrap">${k==="warning"&&edit?`<label class="chk small"><input type="checkbox" data-alack="${i.id}" ${a.ack?.[i.id]?"checked":""}> Reviewed</label>`:""}${goBtn(i)}</div></div>`).join("")}</div>`}).join("")+(a.items.length?"":`<div class="note info">No issues found.</div>`):`<div class="empty"><h2>Run the alerts check before filing</h2><p>AI reviews every form and worksheet for missing information and mistakes, alongside Power Tax's built-in checks. Fix critical issues, acknowledge warnings, then mark alerts passed.</p></div>`}
   <div class="panel" style="margin-top:14px"><h2>Filing documents</h2>${ok?"":`<p class="note">${alertsPassed(r)?"Your role can't generate filing documents.":"Available after the alerts check passes."}</p>`}
    <div class="tablewrap"><table><tbody>${docs.map(([k,l])=>`<tr><td><b>${esc(l)}</b><div class="small muted">${k==="filing"?"Return pages for filing and your records":k==="client"?"Cover letter, instructions, return and invoice for the client":"E-file signature authorization for the taxpayer to sign"}</div></td><td style="text-align:right;white-space:nowrap"><button class="btn sm" data-act="docprev" data-v="${k}" ${ok?"":"disabled"}>Preview</button> <button class="btn sm primary" data-act="docprint" data-v="${k}" ${ok?"":"disabled"}>Print</button> <button class="btn sm" data-act="docdl" data-v="${k}" ${ok?"":"disabled"}>Download</button></td></tr>`).join("")}</tbody></table></div>
    <p class="small muted">Copy contents follow your firm's copy settings (File menu › Print copies). SSNs are masked on the client copy.</p></div>`}
@@ -2668,9 +2672,9 @@ ${u.text?"Page text:\n"+u.text:"The page is attached as image(s)."}`,{images:u.i
     const filedNow=mapped.find(m=>m.type==="Franchise report filed"&&String(m.ryear)===String(+r.year+1)&&m.conf);const p=txP(r);if(filedNow&&!r.data[p+"tx_filed_conf"]){r.data[p+"tx_filed_conf"]=filedNow.conf;r.data[p+"tx_filed_date"]=filedNow.date}
     UI.txImport="";put("returns",r.id,r,{now:true});audit("Texas WebFile history imported",`${clientOf(r).name}: ${added} new entr${added===1?"y":"ies"} from ${file.name}`);
     toast(added?`Imported ${added} new entr${added===1?"y":"ies"} from ${file.name}`:`No new entries found in ${file.name} (file stored)`,!added&&!entries.length)}
-  catch(err){UI.txImport="";render();toast(err.code==="not_granted"?"Claude access was declined for this page.":"Couldn't import: "+(err.message||err.code),true)}}
+  catch(err){UI.txImport="";render();toast(err.code==="not_granted"?"AI access was declined for this page.":"Couldn't import: "+(err.message||err.code),true)}}
 const _txHistHTMLImp=txHistoryHTML;txHistoryHTML=function(r){const h=_txHistHTMLImp(r);if(!canEditRet(r))return h;
-  const imp=`<div class="note ai" style="margin:0 0 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>Import WebFile history (AI)</b><div class="small">Sign in at the <a href="${TX_PORTAL}" target="_blank" rel="noopener">Comptroller portal ↗</a>, open the franchise tax filing or payment history (or a confirmation), save it as PDF (Print → Save as PDF), and choose it here. Claude adds every filing, payment and confirmation to this client's history and stores the file.</div>${UI.txImport?`<div class="small"><span class="spin"></span> ${esc(UI.txImport)}</div>`:""}</div>
+  const imp=`<div class="note ai" style="margin:0 0 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>Import WebFile history (AI)</b><div class="small">Sign in at the <a href="${TX_PORTAL}" target="_blank" rel="noopener">Comptroller portal ↗</a>, open the franchise tax filing or payment history (or a confirmation), save it as PDF (Print → Save as PDF), and choose it here. AI adds every filing, payment and confirmation to this client's history and stores the file.</div>${UI.txImport?`<div class="small"><span class="spin"></span> ${esc(UI.txImport)}</div>`:""}</div>
     <label class="btn ai" for="tx_hist_file" ${sample?"":'aria-disabled="true"'}>${sample?"Choose WebFile file…":"AI not available here"}</label><input type="file" id="tx_hist_file" accept=".pdf,.html,.htm,.csv,.txt,image/*" hidden ${sample?"":"disabled"}></div>`;
   return h.replace(/(<h2>WebFile activity &amp; history<\/h2>[\s\S]*?<\/div><\/div>)/,"$1"+imp).replace("<h2>WebFile activity & history</h2>","<h2>WebFile activity & history</h2>").replace(/(<div class="spread"><h2>WebFile activity & history<\/h2><div class="row">[\s\S]*?<\/div><\/div>)/,"$1"+imp)};
 document.addEventListener("change",e=>{if(e.target.id!=="tx_hist_file")return;const f=e.target.files?.[0];const r=cur();if(!f||!r)return;if(!canEditRet(r)){toast("This return is read-only for you.",true);return}txImportHistory(r,f)});
@@ -3238,7 +3242,7 @@ async function ptSync(r,{quiet}={}){if(!r)return;if(!mcp){if(!quiet)toast("Micro
   if(UI.ptBusy)return;UI.ptBusy=true;UI.pt={busy:"Syncing with the client's Teams folder…"};if(!quiet)render();
   try{if(!ptYear(r))await ptSetup(r,{quiet});const p=await ptPush(r);UI.pt={busy:"Checking Teams for new client documents…"};if(!quiet)render();const fresh=await ptPull(r);
     r.lastSync=Date.now();put("returns",r.id,r,{now:true});let ai=null;
-    if((r.docs||[]).some(d=>d.pendingAI)&&r===cur()&&sample&&S.firm?.ptAutoAI!==false){UI.pt={busy:`Claude is reading ${fresh.length||"the new"} document${fresh.length===1?"":"s"} and filling in the return…`};render();ai=await ptAutoImport(r)}
+    if((r.docs||[]).some(d=>d.pendingAI)&&r===cur()&&sample&&S.firm?.ptAutoAI!==false){UI.pt={busy:`AI is reading ${fresh.length||"the new"} document${fresh.length===1?"":"s"} and filling in the return…`};render();ai=await ptAutoImport(r)}
     UI.pt={msg:`Synced ${new Date().toLocaleTimeString()}: ${p.up} sent to Teams, ${fresh.length} new from the client${ai&&ai.docs?`, ${ai.n} amount${ai.n===1?"":"s"} placed on the return by AI${ai.conflicts?` (${ai.conflicts} to check)`:""}`:""}${p.skipped?`, ${p.skipped} skipped`:""}.`};
     if(!quiet||fresh.length)toast(UI.pt.msg)}
   catch(e){UI.pt={err:e.code?mcpErr(e):(e.message||String(e))};if(!quiet)toast(UI.pt.err,true)}
@@ -3262,7 +3266,7 @@ function ptPanel(r){const c=clientOf(r);const yr=ptYear(r);const linked=!!(c.fol
      <tr><td>📁 <b>${PT_PERM}</b><div class="small muted">IDs, prior returns, entity documents and engagement letters – kept in Teams only, never imported into Power Tax${perm!=null?` · ${perm} file${perm===1?"":"s"}`:""}</div></td><td></td></tr>
      ${Object.keys(yr.secs).map(s=>`<tr><td>📁 ${r.year} › <b>${esc(s)}</b></td><td class="r small">${by[s]?`${by[s]} document${by[s]===1?"":"s"}`:'<span class="muted">empty</span>'}</td></tr>`).join("")}
      <tr><td>📁 ${r.year} › <b>${PT_OUT}</b><div class="small muted">Summaries and copies Power Tax sends to the client</div></td><td></td></tr></tbody></table></div>
-     <p class="small muted" style="margin:8px 0 0">Last sync ${r.lastSync?new Date(r.lastSync).toLocaleString():"never"}. ${S.firm?.ptAutoAI===false?"Automatic AI import is off (Administrator › Firm).":"New client documents are read by Claude and their amounts placed on the return automatically (purple = review)."}${pend?` <b>${pend} document${pend>1?"s":""} waiting for AI.</b>`:""}</p>
+     <p class="small muted" style="margin:8px 0 0">Last sync ${r.lastSync?new Date(r.lastSync).toLocaleString():"never"}. ${S.firm?.ptAutoAI===false?"Automatic AI import is off (Administrator › Firm).":"New client documents are read by AI and their amounts placed on the return automatically (purple = review)."}${pend?` <b>${pend} document${pend>1?"s":""} waiting for AI.</b>`:""}</p>
      ${(r.aiConflicts||[]).length?`<details class="note" style="margin-top:8px"><summary><b>${r.aiConflicts.length} amount${r.aiConflicts.length>1?"s":""} not changed</b> – entered by hand, different from the document</summary><ul class="small">${r.aiConflicts.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><button class="btn sm" data-act="ptclrconf">Clear list</button></details>`:""}`:""}</div>`}
 const _vDocs20=vDocs;vDocs=function(){const h=_vDocs20();const r=cur();if(!r)return h;return h.replace(/(<\/div><\/div>)/,`$1${ptPanel(r)}`)};
 const _vReturn20=vReturn;vReturn=function(){let h=_vReturn20();const r=cur();if(!r)return h;const c=clientOf(r);const linked=!!(c.folder?.uri||c.team?.channelId);
@@ -3274,7 +3278,7 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-act
   else if(a==="ptsync"&&r&&can_())ptSync(r);
   else if(a==="ptsyncr"&&can_()){openRet(el.dataset.v);setTimeout(()=>ptSync(S.returns[el.dataset.v]),50)}
   else if(a==="ptpush"&&r&&can_()){UI.pt={busy:"Sending documents to Teams…"};render();try{const p=await ptPush(r);r.lastSync=Date.now();put("returns",r.id,r,{now:true});UI.pt={msg:`${p.up} document${p.up===1?"":"s"} sent to Teams${p.skipped?`, ${p.skipped} skipped`:""}.`}}catch(err){UI.pt={err:err.code?mcpErr(err):err.message}}render()}
-  else if(a==="ptpull"&&r&&can_()){UI.pt={busy:"Checking Teams for new client documents…"};render();try{const f=await ptPull(r);r.lastSync=Date.now();put("returns",r.id,r,{now:true});let ai=null;if(f.length){UI.pt={busy:"Claude is reading the new documents…"};render();ai=await ptAutoImport(r)}
+  else if(a==="ptpull"&&r&&can_()){UI.pt={busy:"Checking Teams for new client documents…"};render();try{const f=await ptPull(r);r.lastSync=Date.now();put("returns",r.id,r,{now:true});let ai=null;if(f.length){UI.pt={busy:"AI is reading the new documents…"};render();ai=await ptAutoImport(r)}
     UI.pt={msg:`${f.length} new document${f.length===1?"":"s"} from the client${ai&&ai.docs?`; ${ai.n} amount${ai.n===1?"":"s"} placed on the return by AI`:""}.`}}catch(err){UI.pt={err:err.code?mcpErr(err):err.message}}render()}
   else if(a==="ptclrconf"&&r){r.aiConflicts=[];put("returns",r.id,r)}
   else if(a==="ptbackup")ptBackupNow();
@@ -3368,7 +3372,7 @@ UI.bk2=UI.bk2||{};
 async function bkSources(){if(!AZ.on)return[];try{return(await azFetch("/api/books")).sources||[]}catch{return[]}}
 async function bkClients(src){return(await azFetch(`/api/books/${src}/clients`)).clients||[]}
 async function bkFinancials(src,client,year){return azFetch(`/api/books/${src}/financials?client=${encodeURIComponent(client)}&year=${year}`)}
-// file: CSV trial balance (read directly) or PDF / image / text (read by Claude)
+// file: CSV trial balance (read directly) or PDF / image / text (read by AI)
 function bkCatOf(num,name){const d=String(num||"").replace(/\D/g,"")[0];const t=String(name).toLowerCase();
   if(d==="1")return"asset";if(d==="2")return"liability";if(d==="3")return"equity";if(d==="4")return"revenue";if(d==="5")return"cogs";if(d==="6")return"expense";if(d==="7")return/expense/.test(t)?"other_expense":"other_income";if(d==="8"||d==="9")return/income|gain/.test(t)?"other_income":"other_expense";
   if(/cash|receivable|inventory|equipment|prepaid|deposit|accum/.test(t))return"asset";if(/payable|accrued|loan|note/.test(t))return"liability";if(/capital|retained|equity|distribut|stock/.test(t))return"equity";if(/sales|revenue|income/.test(t))return"revenue";return"expense"}
@@ -3389,7 +3393,7 @@ async function bkFromFile(file,r){const nm=file.name.toLowerCase();if(nm.endsWit
 Return JSON only: {"rows":[{"number":"account number or empty","name":"account name","category":"asset|liability|equity|revenue|cogs|expense|other_income|other_expense","boy":0,"eoy":0,"amt":0}]}
 Sign: debit balances positive, credit balances negative. Balance sheet accounts: boy = beginning-of-year balance (0 if not shown), eoy = end-of-year balance, amt = 0. Income statement accounts: amt = the year's total, boy = eoy = 0. Skip subtotal and total lines. Use only printed amounts.
 ${ct.text?"Document text:\n"+ct.text.slice(0,180000):"The document is attached as image(s)."}`,{images:ct.images?.length?ct.images.slice(0,6):undefined,modelTier:"complex"});
-  return{rows:(j.rows||[]).map(x=>({number:String(x.number||""),name:String(x.name||""),category:String(x.category||"expense"),subtype:"",boy:n(x.boy),eoy:n(x.eoy),amt:n(x.amt)})),note:"Read by Claude – check the amounts against the report."}}
+  return{rows:(j.rows||[]).map(x=>({number:String(x.number||""),name:String(x.name||""),category:String(x.category||"expense"),subtype:"",boy:n(x.boy),eoy:n(x.eoy),amt:n(x.amt)})),note:"Read by AI – check the amounts against the report."}}
 
 // ---------- the import screen ----------
 async function bkOpen(){const r=cur();if(!r)return;if(!BK_FAMS.includes(famOf(r))){toast("Books import is for 1120, 1120-S, 1065 and 990 returns.",true);return}
@@ -3647,7 +3651,7 @@ const PTR=(()=>{const module={exports:{}};const require=()=>{throw new Error("se
 //     Q4 no
 //     D3 attached            (with the file attached to the reply)
 //     D5 we don't have one this year
-// is read line by line; replies that don't use the numbers are read by Claude (when AI is available).
+// is read line by line; replies that don't use the numbers are read by AI (when AI is available).
 const strip = (html) => String(html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|tr|h\d)>/gi, "\n").replace(/<[^>]+>/g, " ")
   .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
   .replace(/[ \t]+/g, " ").split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
@@ -3682,7 +3686,7 @@ function parse(text, hasFiles) {
   }
   return { answers, docs };
 }
-// free text: ask Claude which questions and requests it answers
+// free text: ask AI which questions and requests it answers
 async function readWithAI(r, text, files, openQs, openDs) {
   const { callClaude } = require("../functions/ai");
   const prompt = `A tax client replied in their Microsoft Teams channel to their CPA firm's ${r.year} ${r.form || ""} organizer list.
@@ -3877,7 +3881,7 @@ document.addEventListener("change",async e=>{const t=e.target;const r=cur();if(!
     if(typeof ptSectionFor==="function")doc.ptSection=ptSectionFor(r,{...doc,name:it+" "+f.name});
     if(assets){try{const up=await assets.upload(f);doc.assetId=up.id;doc.assetUrl=up.url}catch{}}
     r.docs=[...(r.docs||[]),doc];orgMarkReceived(r,i,"upload",doc);r.organizer.items[i].src="upload";put("returns",r.id,r,{now:true});toast(`${f.name} uploaded and “${it}” checked off.`);
-    // copy it into the client's Teams folder and let Claude read it
+    // copy it into the client's Teams folder and let AI read it
     if(mcp&&typeof ptYear==="function"&&ptYear(r))try{await ptPush(r);put("returns",r.id,r,{now:true})}catch{}
     if(sample&&typeof ptAutoImport==="function"&&S.firm?.ptAutoAI!==false){const a=await ptAutoImport(r);if(a&&a.n)toast(`AI placed ${a.n} amount${a.n===1?"":"s"} from ${f.name} on the return.`)}render()}},true);
 // files pulled from Teams check off matching requests
@@ -3999,13 +4003,13 @@ async function priorRead(file,r){let ct;if(file.type.startsWith("image/"))ct={im
   let lim={};try{lim=await sample.limits()}catch{}const imgs=(ct.images||[]).slice(0,lim?.images?.maxCount?12:0);if(!ct.text&&!imgs.length)throw new Error(ct.images?.length?"This PDF is a scan and image reading isn't available in this view.":"No readable content in this PDF.");
   const units=aiUnits(ct,imgs,Math.max(1,Math.min(AI_PART_PAGES,lim?.images?.maxCount||AI_PART_PAGES)));let done=0;const head=PRIOR_PROMPT(famOf(r));
   const j=mergeAI(await runChunks(units.length,async i=>{const u=units[i];const res=await sample.json(head+(units.length>1?`\nThis is ${u.label} (part ${i+1} of ${units.length}). Extract only what appears in this part; use null for anything not shown here.\n`:"\n")+(u.text?"Return text:\n"+u.text:"The return is attached as images."),{images:u.images?.length?u.images:undefined,modelTier:"complex"});
-    done++;if(units.length>1){UI.pri.busy=`Claude is reading the return in ${units.length} parts (${done} done)…`;priRender()}return res},3));
+    done++;if(units.length>1){UI.pri.busy=`AI is reading the return in ${units.length} parts (${done} done)…`;priRender()}return res},3));
   return priorNorm(j)}
 UI.pri=null;
 function priRender(){const r=cur();const P=UI.pri;if(!r||!P)return;const fam=famOf(r);const j=P.res;const c=j?.carryovers||{};
   const carryList=j?Object.entries(c).filter(([,v])=>n(v)).map(([k,v])=>`<li>${esc(k.replace(/([A-Z])/g," $1").toLowerCase())}: <b>${fmt(Math.abs(n(v)))}</b></li>`).join(""):"";
   modal(`<h2 style="margin-top:0">Import prior-year return (PDF)</h2>
-   ${!j?`<p class="small">Choose last year's return (any preparer's PDF, even a scan). Claude reads it and brings forward the taxpayer information, dependents and carryovers into this ${esc(r.year)} return.</p>
+   ${!j?`<p class="small">Choose last year's return (any preparer's PDF, even a scan). AI reads it and brings forward the taxpayer information, dependents and carryovers into this ${esc(r.year)} return.</p>
     <label class="f"><span>Prior-year return PDF</span><input type="file" id="pri_file" accept=".pdf,.png,.jpg,.jpeg" ${P.busy?"disabled":""}></label>
     ${P.busy?`<p class="note info" style="margin-top:10px"><span class="spin"></span> ${esc(P.busy)}</p>`:""}${P.err?`<p class="note bad" style="margin-top:10px">${esc(P.err)}</p>`:""}`
    :`<p class="small"><b>${esc(j.form||"")} ${esc(j.taxYear||"")}</b> · ${esc(P.file.name)}${j.taxYear&&+j.taxYear!==+r.year-1?` <span class="bad">– this return is for ${esc(j.taxYear)}, not ${r.year-1}.</span>`:""}</p>
@@ -4013,10 +4017,10 @@ function priRender(){const r=cur();const P=UI.pri;if(!r||!P)return;const fam=fam
     ${fam==="ind"?`<label class="chk"><input type="checkbox" id="pri_deps" ${j.dependents.length?"checked":"disabled"}> Dependents (${j.dependents.length})${j.dependents.length?": "+esc(j.dependents.map(x=>x.first).join(", ")):""}</label>`:""}
     <label class="chk"><input type="checkbox" id="pri_carry" checked> Carryovers & roll-forwards${carryList?"":" (none found)"}${j.prior?.agi?` · prior-year AGI ${fmt(n(j.prior.agi))}`:""}</label>${carryList?`<ul class="small" style="margin:4px 0 0 20px">${carryList}</ul>`:""}
     <label class="chk" style="margin-top:8px"><input type="checkbox" id="pri_over"> Replace values already entered on this return (otherwise only blanks are filled)</label>
-    ${(j.notes||[]).length?`<details class="note" style="margin-top:8px"><summary>${j.notes.length} note${j.notes.length>1?"s":""} from Claude</summary><ul class="small">${j.notes.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`:""}`}
+    ${(j.notes||[]).length?`<details class="note" style="margin-top:8px"><summary>${j.notes.length} note${j.notes.length>1?"s":""} from AI</summary><ul class="small">${j.notes.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`:""}`}
    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="mclose">${j?"Cancel":"Close"}</button>${j?`<button class="btn primary" data-act="priapply">Bring forward</button>`:""}</div>`);
-  const fi=$("#pri_file");if(fi)fi.onchange=async()=>{const f=fi.files[0];if(!f)return;UI.pri={file:f,busy:"Claude is reading the prior-year return…"};priRender();
-    try{UI.pri.res=await priorRead(f,r);UI.pri.busy=""}catch(e){UI.pri={err:e.code==="not_granted"?"Claude access was declined for this page.":e.code==="invalid_json"?"Claude couldn't read this return clearly. Try a clearer PDF.":(e.message||String(e))}}priRender()}}
+  const fi=$("#pri_file");if(fi)fi.onchange=async()=>{const f=fi.files[0];if(!f)return;UI.pri={file:f,busy:"AI is reading the prior-year return…"};priRender();
+    try{UI.pri.res=await priorRead(f,r);UI.pri.busy=""}catch(e){UI.pri={err:e.code==="not_granted"?"AI access was declined for this page.":e.code==="invalid_json"?"The AI couldn't read this return clearly. Try a clearer PDF.":(e.message||String(e))}}priRender()}}
 document.addEventListener("click",async e=>{const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;const r=cur();if(!r)return;
   if(a==="priopen"){if(!canEditRet(r)){toast(r.locked?"The tax year is locked.":"This return is read-only for you.",true);return}if(!sample){toast("Reading PDFs needs AI, which isn't available in this view.",true);return}UI.pri={};priRender()}
   else if(a==="priapply"&&UI.pri?.res){const P=UI.pri;const opt={info:$("#pri_info")?.checked,deps:$("#pri_deps")?.checked,carry:$("#pri_carry")?.checked,overwrite:$("#pri_over")?.checked,source:"Imported PDF: "+P.file.name};
@@ -4076,11 +4080,11 @@ function termsHTML(){const F=S.firm||{};const firm=esc(F.name||"the firm");const
   return`<p class="small muted">Version ${TERMS_VERSION}. These terms govern your use of Power Tax as an administrator or user of ${firm}. Read them in full; you must accept them before you can use Power Tax, and again whenever they change.</p>
   ${sec(1,"Who may use Power Tax",ul(["You may use Power Tax only as an employee or authorized contractor of "+firm+", only for the firm's tax and accounting engagements, and only with the access your administrator gives you.","Your sign-in is personal. Do not share it, let anyone else use your session, or use another person's account. Use multi-factor authentication on your Microsoft 365 or Power Firm account.","Paid preparers must hold a current Preparer Tax Identification Number (PTIN) (IRC §6109; Treas. Reg. §1.6109-2) and enter it under Administrator › Users. Electronic return originators must follow IRS Publication 1345 and keep the firm's EFIN information current.","Administrators are responsible for adding and removing people promptly, giving each person only the access their work needs, and removing access the day someone leaves."]))}
   ${sec(2,"IRS Circular 230 (31 C.F.R. Part 10)","<p>If you practice before the IRS – as a CPA, attorney, enrolled agent, enrolled retirement plan agent, or an unenrolled preparer in the Annual Filing Season Program – you must follow Treasury Department Circular 230, including:</p>"+ul(["§10.22 Diligence as to accuracy, and §10.34 Standards with respect to tax returns and documents (including reasonable inquiry when information appears incorrect, inconsistent or incomplete).","§10.35 Competence, §10.37 Requirements for written advice, and §10.36 Procedures to ensure compliance (for those with principal authority over the firm's tax practice).","§10.21 Knowledge of client's omission, §10.28 Return of client's records, §10.29 Conflicting interests, §10.27 Fees (no unconscionable or prohibited contingent fees), §10.30 Solicitation, and §10.51 Incompetence and disreputable conduct.","§10.20 Information to be furnished to the IRS, and §10.23 Prompt disposition of pending matters."]))}
-  ${sec(3,"Confidentiality and use of tax return information (IRC §§7216 and 6713)",ul(["Tax return information is confidential. You may use and disclose it only to prepare, assist in preparing, or file returns and as otherwise permitted by IRC §7216 and Treas. Reg. §§301.7216-1 through -3. Knowing or reckless unauthorized disclosure or use is a crime (§7216) and carries civil penalties (§6713).","Any use or disclosure that requires the taxpayer's consent (for example, for marketing, for another service, or outside the United States) needs a signed consent in the form required by Treas. Reg. §301.7216-3 and Rev. Proc. 2013-14 before it happens.","Power Tax uses service providers to help prepare returns – Microsoft Azure and Microsoft 365 (storage, Teams and SharePoint), Anthropic (Claude, to read documents and review returns) and Power Firm (sign-in and billing). These are disclosures to auxiliary service providers to assist in return preparation (Treas. Reg. §301.7216-2(d)); do not send return information to any other service.","Never email or message unencrypted Social Security numbers, bank account numbers or complete returns. Use the client's Teams channel or Power Tax."]))}
+  ${sec(3,"Confidentiality and use of tax return information (IRC §§7216 and 6713)",ul(["Tax return information is confidential. You may use and disclose it only to prepare, assist in preparing, or file returns and as otherwise permitted by IRC §7216 and Treas. Reg. §§301.7216-1 through -3. Knowing or reckless unauthorized disclosure or use is a crime (§7216) and carries civil penalties (§6713).","Any use or disclosure that requires the taxpayer's consent (for example, for marketing, for another service, or outside the United States) needs a signed consent in the form required by Treas. Reg. §301.7216-3 and Rev. Proc. 2013-14 before it happens.","Power Tax uses service providers to help prepare returns – Microsoft Azure and Microsoft 365 (storage, Teams and SharePoint), Anthropic (the AI provider, to read documents and review returns) and Power Firm (sign-in and billing). These are disclosures to auxiliary service providers to assist in return preparation (Treas. Reg. §301.7216-2(d)); do not send return information to any other service.","Never email or message unencrypted Social Security numbers, bank account numbers or complete returns. Use the client's Teams channel or Power Tax."]))}
   ${sec(4,"Safeguarding taxpayer data (FTC Safeguards Rule, IRS Publication 4557)",ul(["The firm must keep a written information security plan (WISP) under the FTC Safeguards Rule (16 C.F.R. Part 314, Gramm-Leach-Bliley Act) and IRS Publications 4557, 5293 and 5708, with a qualified individual in charge, risk assessments, access controls, encryption, multi-factor authentication, staff training, vendor oversight, and an incident response plan. You must follow it.","Use Power Tax only on devices with current security updates, screen locks, anti-malware protection and full-disk encryption. Do not download client files to personal or shared devices.","Report a suspected security incident, lost device, phishing compromise or data theft to your administrator immediately and no later than 24 hours after you learn of it. The firm will notify the IRS (through its Stakeholder Liaison), state tax agencies, affected clients and – for incidents involving 500 or more consumers – the FTC within 30 days, as the law requires."]))}
   ${sec(5,"Preparer responsibilities and penalties",ul(["Due diligence for the earned income credit, child tax credit / additional child tax credit / credit for other dependents, American opportunity tax credit and head of household status, including Form 8867 and its documentation (IRC §6695(g); Treas. Reg. §1.6695-2). Each failure carries a penalty.","Understatement penalties for unreasonable or willful positions (IRC §6694), and the §6695 penalties for failing to sign a return, furnish the taxpayer a copy, include your PTIN, or keep required copies or lists.","Keep a copy or list of returns prepared for 3 years (IRC §6107) and signed Forms 8879 for 3 years (Publication 1345). Power Tax's records and backups support this but do not replace the firm's retention policy.","Follow IRS e-file rules (Publications 1345 and 3112), including taxpayer identity verification and signature authorization before transmitting."]))}
   ${sec(6,"Health information (HIPAA)",ul(["Power Tax is not a health records system. Tax work can involve health information (for example medical expense records, HSA statements, Forms 1095-A/B/C and disability documentation); collect and keep only the minimum needed for the return.","If the firm receives protected health information as a business associate of a HIPAA covered entity client, it must have a business associate agreement with that client and protect the information as the HIPAA Privacy, Security and Breach Notification Rules require (45 C.F.R. Parts 160 and 164, including §§164.502(e), 164.504(e), Subpart C and §§164.400–414). Do not upload such information to Power Tax unless your administrator confirms those requirements are met.","Report any suspected improper use or disclosure of health information to your administrator immediately."]))}
-  ${sec(7,"AI-assisted preparation",ul(["Amounts Claude reads from documents, AI reviews and alerts are aids, not professional judgment. Review every AI-filled (purple) value and resolve every alert yourself. The preparer and the firm remain responsible for the return (Circular 230 §§10.22, 10.34 and 10.37).","Do not ask the AI to do anything other than tax and accounting work for the firm's engagements."]))}
+  ${sec(7,"AI-assisted preparation",ul(["Amounts AI reads from documents, AI reviews and alerts are aids, not professional judgment. Review every AI-filled (purple) value and resolve every alert yourself. The preparer and the firm remain responsible for the return (Circular 230 §§10.22, 10.34 and 10.37).","Do not ask the AI to do anything other than tax and accounting work for the firm's engagements."]))}
   ${sec(8,"Records, monitoring and ownership",ul(["Client data belongs to the firm and its clients. Power Tax keeps an activity log of sign-ins, changes, prints, downloads, locks and acceptances of these terms, and administrators can review it. Do not attempt to alter or avoid it.","Locked tax years are read only. Do not unlock a year without authority and a documented reason.","When you leave the firm or your engagement ends, your access ends. Return or destroy any client information you hold, as the firm's policy and Circular 230 §10.28 require."]))}
   ${sec(9,"Prohibited conduct",ul(["Accessing clients, returns or files you have no business reason to open; copying data out of Power Tax except as your work requires; testing or circumventing security; uploading malicious files; or using Power Tax for anything unlawful."]))}
   ${sec(10,"State requirements, charges and changes",ul(["Follow your state's preparer registration and education rules, its data breach notification law, and the professional and ethics rules of every license you hold.","On sites provided through Power Firm, AI use and data and file storage are measured and charged to the firm's account under its Power Firm agreement.","These terms can change; you will be asked to accept each new version before continuing. If you do not accept, you cannot use Power Tax."]))}
@@ -4286,7 +4290,7 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-act
     toast(mine.length?mine.slice(-3).join(" · "):"No new replies.");}catch(err){toast(err.message,true)}UI.rp.busy=false;render()}});
 // ===================== CLIENT UPLOADS FOLDER, PERMANENT RECORDS (ID / BANK), EXCEL QUESTIONNAIRE =====================
 // Power Tax › <year> › Client uploads   the client puts every tax document (and the completed questionnaire) here.
-// On sync: Claude reads each new file and fills in the return, then the file is moved to its section folder – or to
+// On sync: AI reads each new file and fills in the return, then the file is moved to its section folder – or to
 // 00 Permanent information for driver's licenses / IDs (birth dates, ID numbers) and checks / bank letters (direct deposit).
 // The completed Excel questionnaire is read back into the organizer and the return, then filed in Other support.
 const PT_IN="Client uploads";
@@ -4317,13 +4321,13 @@ function ptApplyQuestionnaire(r,q,label){r.organizer={...(r.organizer||{}),list:
   const done=PTR.apply(r,q,"Client (questionnaire)",[],Date.now());const inf=PTR.applyInfo(r,q.info,"The questionnaire");
   const rx=(r.organizer.replies||[]).slice(-49);rx.push({at:Date.now(),who:"Client (questionnaire)",text:`Excel questionnaire: ${label}`,files:[label],done:[...done,...(inf.filled.length?[`filled ${inf.filled.join(", ")}`]:[])]});r.organizer.replies=rx;
   return{done,filled:inf.filled,diff:inf.diff}}
-// move what is in Client uploads to where it belongs (after Claude has read it and filled in the return)
+// move what is in Client uploads to where it belongs (after AI has read it and filled in the return)
 async function ptFileInbox(r){const c=clientOf(r);const yr=ptYear(r);if(!yr||!c.pt)return{moved:0,q:0};let moved=0,qn=0,fail=0;
   const secs=Object.keys(yr.secs||{});const last=secs[secs.length-1];
   for(const d of(r.docs||[]).filter(x=>x.inbox&&!x.missing)){const{driveId,itemId}=uriParts(d.remoteUri);let sec=null;
     if(d.maybeQ){d.maybeQ=false;let q=null;try{if(AZ.on){const j=await azFetch("/api/questionnaire-read",{method:"POST",body:JSON.stringify({uri:d.remoteUri})});if(!j.notQuestionnaire)q=j}}catch(e){d.syncNote=e.message}
       if(q){const res=ptApplyQuestionnaire(r,q,d.name);d.questionnaire=true;d.ai={docType:"Tax questionnaire",summary:`${res.done.length} organizer items, ${res.filled.length} personal details`,at:Date.now()};sec=last;qn++}
-      else{d.pendingAI=true;continue}}   // an ordinary spreadsheet: Claude reads it first (next sync)
+      else{d.pendingAI=true;continue}}   // an ordinary spreadsheet: AI reads it first (next sync)
     if(d.pendingAI)continue;               // not read yet (AI off or failed) – leave it in Client uploads
     sec=sec||ptDestFor(r,d);const dest=sec===PT_PERM?c.pt.perm?.itemId:yr.secs[sec]?.itemId;if(!dest)continue;
     try{await m365("sharepoint_move_item",{driveId,itemId,destinationParentItemId:dest});d.ptSection=sec;d.inbox=false;d.movedAt=Date.now();delete d.syncNote;moved++}
@@ -4476,7 +4480,7 @@ const _toast30=toast;toast=function(m,...a){try{const r=cur();const P=r&&wsOf(cl
 // ===================== DOCUMENT REVIEW, FILING, PDF COPIES AND WORKING PAPERS =====================
 // 1. Every document sits in a folder of the client's file tree (the Power Tax section folders, Permanent information,
 //    Client uploads). The preparer can move (reclassify) a document; in the client's shared folder the file is moved too.
-// 2. Amounts Claude reads from documents (uploads, sync and the nightly scan) wait in a review list. Approve or reject
+// 2. Amounts AI reads from documents (uploads, sync and the nightly scan) wait in a review list. Approve or reject
 //    them one at a time, a document at a time, or all at once. Only approved entries change the return.
 // 3. Every document – PDF, image, Excel, CSV, text, Word – gets a PDF working-paper copy: a notes page listing what was
 //    taken from it and where it is on the return (with links), then the document itself. The original file is attached
@@ -4487,6 +4491,7 @@ const _toast30=toast;toast=function(m,...a){try{const r=cur();const P=r&&wsOf(cl
 //    and every document copy, with W/P references (A-1, B-2 …) and links between them.
 UI.wp=UI.wp||{sel:new Set(),filter:"pending",busy:""};
 (()=>{const s=document.createElement("style");s.textContent=`.wpchip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border:1px solid var(--line-strong);border-radius:99px;padding:0 7px;background:var(--surface);color:var(--accent);cursor:pointer;white-space:nowrap}
+.rvrow .wpchip{white-space:normal;text-align:left;line-height:1.35;padding:2px 8px;border-radius:8px}.rvrow td:last-child{width:1%;white-space:nowrap}
 .wpchip:hover{border-color:var(--accent)}.wpchip.pend{color:var(--warn);border-color:var(--warn)}.wpchip.go{background:var(--accent-soft);border-color:transparent}
 .wpsrc{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.wpflash{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
 .wpfold{border:1px solid var(--line);border-radius:6px;margin:6px 0;background:var(--surface)}.wpfold>summary{cursor:pointer;padding:6px 10px;font-weight:600;font-size:13px;display:flex;gap:8px;align-items:center}
@@ -4547,7 +4552,7 @@ function rvUndo(r,id){const e=rvList(r).find(x=>x.id===id);if(!e||e.status==="pe
   if(was==="approved"&&r.wpSrc?.[e.key]){const t=rvTotal(r,e.key);r.data[e.key]=t===undefined?"":t;if(t===undefined)delete r.wpSrc[e.key]}
   const d=wpDocOf(r,e.docId);if(d?.wp)d.wp.stale=true;put("returns",r.id,r,{now:true})}
 
-// Claude's results go to the review list instead of straight onto the return
+// the AI's results go to the review list instead of straight onto the return
 const _analyze31=analyze;analyze=async function(){const r=cur();const before=UI.ai.results.length;await _analyze31();if(!r)return;const res=UI.ai.results.slice(before);UI.ai.results=UI.ai.results.slice(0,before);let n_=0,bad=0;
   for(const x of res){const d=wpDocOf(r,x.docId);if(x.error){bad++;if(d)d.aiErr=x.error;continue}if(d)delete d.aiErr;n_+=rvAdd(r,x)}
   UI.ai.log=`Read ${res.length} document${res.length===1?"":"s"}: ${n_} entr${n_===1?"y":"ies"} waiting for your review below${bad?`; ${bad} couldn't be read (see the file list)`:""}.`;UI.wp.filter="pending";
@@ -4609,7 +4614,7 @@ const _vDocs31=vDocs;vDocs=function(){let h=_vDocs31();const r=cur();if(!r)retur
   const i=h.indexOf('<h2 style="margin-top:16px">In Power Tax ('),j=h.indexOf('<p class="small muted">Sync sends',i);if(i>=0&&j>i)h=h.slice(0,i)+wpTree(r)+h.slice(j);
   const k=h.indexOf('<div class="stack"><div class="panel"><h2>AI preliminary return</h2>');if(k>=0){const end=h.indexOf("</div>",h.indexOf('data-act="aireview"',k));const close=h.indexOf("</div>",end+6);
     h=h.slice(0,close+6)+rvPanel(r)+wpPanel(r)+h.slice(close+6)}
-  return h.replace("then let Claude read them and map amounts to","then let Claude read them and propose amounts for").replace("Nothing changes on the return until you approve the values.","The amounts wait below for your approval – nothing changes on the return until you approve them.")};
+  return h.replace("then let AI read them and map amounts to","then let AI read them and propose amounts for").replace("Nothing changes on the return until you approve the values.","The amounts wait below for your approval – nothing changes on the return until you approve them.")};
 
 // ---------- document details ----------
 function wpDocModal(r,d){const es=(r.review||[]).filter(e=>e.docId===d.id);const cs=wpCopyState(r,d);

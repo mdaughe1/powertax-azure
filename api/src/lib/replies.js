@@ -5,7 +5,7 @@
 //     Q4 no
 //     D3 attached            (with the file attached to the reply)
 //     D5 we don't have one this year
-// is read line by line; replies that don't use the numbers are read by Claude (when AI is available).
+// is read line by line; replies that don't use the numbers are read by AI (when AI is available).
 const strip = (html) => String(html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|tr|h\d)>/gi, "\n").replace(/<[^>]+>/g, " ")
   .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
   .replace(/[ \t]+/g, " ").split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
@@ -40,7 +40,7 @@ function parse(text, hasFiles) {
   }
   return { answers, docs };
 }
-// free text: ask Claude which questions and requests it answers
+// free text: ask AI which questions and requests it answers
 async function readWithAI(r, text, files, openQs, openDs) {
   const { callClaude } = require("../functions/ai");
   const prompt = `A tax client replied in their Microsoft Teams channel to their CPA firm's ${r.year} ${r.form || ""} organizer list.

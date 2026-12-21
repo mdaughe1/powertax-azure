@@ -7,7 +7,7 @@ const usage = require("../lib/usage");
 
 // AI document reading runs as a background job so one document may take up to 5 minutes:
 //   POST /api/ai            -> 202 { jobId }          (job input saved to Blob Storage, job id put on the "ai-jobs" queue)
-//   queue trigger "aiWorker" -> calls Claude (5-minute limit), saves the answer on the job record
+//   queue trigger "aiWorker" -> calls AI (5-minute limit), saves the answer on the job record
 //   GET  /api/ai/jobs/{id}  -> { status: queued|running|done|error, text?, error? }   (browser checks every few seconds)
 // Without AI_QUEUE=1 (local testing) the job runs in the same process instead of through the queue.
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
@@ -42,7 +42,7 @@ app.http("aiStart", { methods: ["POST"], authLevel: "anonymous", route: "ai", ex
     let timedOut = false; const t0 = Date.now();
     try {
       const msg = await callClaude({ prompt, images }, SYNC_LIMIT_MS, () => { timedOut = true; });
-      if (msg.stop_reason === "refusal") throw new HttpError(422, "Claude declined to analyze this document.");
+      if (msg.stop_reason === "refusal") throw new HttpError(422, "The AI declined to analyze this document.");
       ctx.log?.(`ai sync for ${c.me?.name || c.email}: ${msg.usage?.input_tokens} in / ${msg.usage?.output_tokens} out, ${Math.round((Date.now() - t0) / 1000)} s`);
       return json(200, { text: msg.content.filter((x) => x.type === "text").map((x) => x.text).join(""), truncated: msg.stop_reason === "max_tokens", seconds: Math.round((Date.now() - t0) / 1000) });
     } catch (e) { if (e instanceof HttpError) throw e; const er = aiError(e, timedOut, SYNC_LIMIT_MS); if (er.status === 504) return json(504, { error: er.msg, retryAsJob: true }); throw new HttpError(er.status, er.msg); }
@@ -69,7 +69,7 @@ if (USE_QUEUE) app.storageQueue("aiWorker", { queueName: "ai-jobs", connection: 
   const { id } = typeof msg === "string" ? JSON.parse(msg) : msg; await runJob(id, ctx);
 } });
 
-// One Claude call; used directly (sync) and by background jobs.
+// One AI call; used directly (sync) and by background jobs.
 async function callClaude({ prompt, images, pdfs }, timeoutMs, onAbort) {
   client = client || new Anthropic({ timeout: TIME_LIMIT_MS, maxRetries: 0 });
   const content = [...(pdfs || []).map((d) => ({ type: "document", source: { type: "base64", media_type: "application/pdf", data: d } })),
@@ -84,7 +84,7 @@ async function callClaude({ prompt, images, pdfs }, timeoutMs, onAbort) {
 }
 function aiError(e, timedOut, limitMs) {
   const isA = (C) => typeof C === "function" && e instanceof C;
-  if (timedOut || isA(Anthropic.APIUserAbortError) || isA(Anthropic.APIConnectionTimeoutError)) return { status: 504, msg: `Claude didn't finish this part within ${Math.round(limitMs / 60000) || 1} minute(s).` };
+  if (timedOut || isA(Anthropic.APIUserAbortError) || isA(Anthropic.APIConnectionTimeoutError)) return { status: 504, msg: `The AI didn't finish this part within ${Math.round(limitMs / 60000) || 1} minute(s).` };
   if (isA(Anthropic.RateLimitError)) return { status: 429, msg: "Too many AI requests right now. Wait a minute and try again." };
   if (isA(Anthropic.AuthenticationError)) return { status: 503, msg: "The AI key is invalid. Check ANTHROPIC_API_KEY in the Function App settings." };
   if (isA(Anthropic.PermissionDeniedError)) return { status: 503, msg: "Your Anthropic account can't use this model or has no credit: " + e.message };
@@ -103,7 +103,7 @@ async function runJob(id, ctx) {
     const input = await blobs.load(`ai-jobs/${id}.json`); if (!input) throw new Error("The document for this job is missing.");
     const { prompt, images } = JSON.parse(input.buf.toString("utf8"));
     const msg = await callClaude({ prompt, images }, TIME_LIMIT_MS, () => { timedOut = true; });
-    if (msg.stop_reason === "refusal") return finish({ status: "error", error: "Claude declined to analyze this document." });
+    if (msg.stop_reason === "refusal") return finish({ status: "error", error: "The AI declined to analyze this document." });
     const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
     ctx.log?.(`ai job ${id} for ${job.who}: ${msg.usage?.input_tokens} in / ${msg.usage?.output_tokens} out, ${Math.round((Date.now() - started) / 1000)} s`);
     await finish({ status: "done", text, truncated: msg.stop_reason === "max_tokens" });
