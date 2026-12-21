@@ -4487,6 +4487,7 @@ const _toast30=toast;toast=function(m,...a){try{const r=cur();const P=r&&wsOf(cl
 //    and every document copy, with W/P references (A-1, B-2 …) and links between them.
 UI.wp=UI.wp||{sel:new Set(),filter:"pending",busy:""};
 (()=>{const s=document.createElement("style");s.textContent=`.wpchip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border:1px solid var(--line-strong);border-radius:99px;padding:0 7px;background:var(--surface);color:var(--accent);cursor:pointer;white-space:nowrap}
+.rvrow .wpchip{white-space:normal;text-align:left;line-height:1.35;padding:2px 8px;border-radius:8px}.rvrow td:last-child{width:1%;white-space:nowrap}
 .wpchip:hover{border-color:var(--accent)}.wpchip.pend{color:var(--warn);border-color:var(--warn)}.wpchip.go{background:var(--accent-soft);border-color:transparent}
 .wpsrc{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.wpflash{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
 .wpfold{border:1px solid var(--line);border-radius:6px;margin:6px 0;background:var(--surface)}.wpfold>summary{cursor:pointer;padding:6px 10px;font-weight:600;font-size:13px;display:flex;gap:8px;align-items:center}
