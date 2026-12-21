@@ -111,4 +111,16 @@ function applyInfo(r, info, src) {
   if (diff.length) r.aiConflicts = [...(r.aiConflicts || []), ...diff].slice(-40);
   return { filled, diff };
 }
-module.exports = { applyInfo, examples, strip, codes, parse, readWithAI, apply, qDone };
+// stage personal details read from a scanned ID / check for the preparer's approval (nothing on the return changes)
+function stageInfo(r, info, docId, src) {
+  const staged = []; r.review = [...(r.review || [])];
+  for (const [k, v] of Object.entries(info || {})) {
+    if (!INFO_LABEL[k] || v === "" || v == null) continue; const cur = (r.data || {})[k];
+    if (cur !== undefined && cur !== "" && String(cur).trim().toLowerCase() === String(v).trim().toLowerCase()) continue;
+    if (r.review.some((e) => e.docId === docId && e.key === k && String(e.value) === String(v) && e.status !== "rejected")) continue;
+    r.review.push({ id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), docId, key: k, value: v, box: `${INFO_LABEL[k]} (${src})`, status: "pending", at: Date.now(), src: "scan" });
+    staged.push(INFO_LABEL[k]);
+  }
+  return { staged };
+}
+module.exports = { applyInfo, stageInfo, INFO_LABEL, examples, strip, codes, parse, readWithAI, apply, qDone };

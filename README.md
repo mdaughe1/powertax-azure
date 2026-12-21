@@ -123,6 +123,14 @@ Notes: Google Drive needs the full `drive` scope (clients upload into folders th
 Function App settings. Word and PowerPoint files outside Microsoft 365 are read by name only (spreadsheets, PDFs, images and text
 are read in full). Emails are matched to clients by the address they come from (client record, taxpayer and spouse email).
 
+## Document review, filing and working papers
+
+- **Nothing scanned goes on the return by itself.** Figures the AI reads from documents (in the browser or in the nightly scan, including ID and voided-check details in *00 Permanent information*) wait in **Documents & AI → To review**. Approve or reject each entry, everything from one document, the ticked entries, or all at once. If a preparer already typed a different amount, the entry is held until someone clicks **Replace**. **Undo** puts an approved entry back to review and recalculates the field from what is still approved. Approved ID and bank details are written into the client's questionnaire on the next nightly run.
+- **Reclassify files.** Each document has a working-paper reference (A-1, B-2 … by section folder; P = permanent information, U = client uploads). Choose another folder from the file list to move it: the file is moved in Teams, Dropbox, Google Drive or Zoho WorkDrive, gets a new reference, and the move is recorded in the audit log.
+- **PDF copies with notes.** Every document (PDF, image, Excel, CSV, text, Word converted by Microsoft 365) gets a PDF copy kept in Power Tax storage. The copy starts with a notes page listing what was taken from the document and where it is on the return, with links that open that field. The original file is attached inside the PDF, and each page is stamped with its W/P reference. Copies are made automatically after approval and rebuilt when entries or folders change.
+- **Tags to the return.** Fields filled from documents show a chip (for example *📄 A-1 W-2*). Click it for the document's details; click *→ Section › Field* anywhere to jump to that entry on the return.
+- **Working-paper binder.** **Build workpaper binder** makes one PDF: a cover, an index with page links, a return summary, lead sheets for each section (return value, source documents, and a check: *Agrees to source*, *Differs by $x*, *No source document* or *To review*), then every document copy. Working papers are internal and never placed in the client's shared folder.
+
 ## Locking a tax year (Teams files read only)
 Locking a year in Power Tax makes the return, organizer and documents read only and stops sync, the scan and listings.
 The client's Teams files for that year are made read only with a Microsoft 365 **retention label** that marks items as a

@@ -2176,7 +2176,7 @@ const alertsPassed=r=>alertState(r).key==="passed";
 function vAlerts(){const r=cur();if(!r)return needReturn("alerts");const a=r.alerts;const st=alertState(r);const edit=canEditRet(r);
   const tone={none:"",stale:"note",passed:"note info",crit:"note bad",warn:"note",ready:"note info"}[st.key];
   const sev=[["critical","Critical – must be fixed","bad"],["warning","Warnings – review and acknowledge","warnc"],["info","Suggestions","muted"]];
-  const goBtn=i=>i.go==="admin"?`<button class="btn sm" data-act="tab" data-v="admin">Open</button>`:`<button class="btn sm" data-act="goform" data-v="${esc(i.go)}">Go to ${esc(i.go.startsWith("sec:")?"section":i.go==="summary"?"summary":(formsFor(r).find(f=>f.id===i.go)?.name||"form"))}</button>`;
+  const goBtn=i=>!i.go||typeof i.go!=="string"?"":i.go==="admin"?`<button class="btn sm" data-act="tab" data-v="admin">Open</button>`:`<button class="btn sm" data-act="goform" data-v="${esc(i.go)}">Go to ${esc(i.go.startsWith("sec:")?"section":i.go==="summary"?"summary":(formsFor(r).find(f=>f.id===i.go)?.name||"form"))}</button>`;
   const docs=[["filing","Filing copy"],["client","Client copy"],["e8879",e8879Name(r)]];const ok=alertsPassed(r)&&can("copies.generate");
   return`<div class="spread"><div><h1>Alerts</h1><p class="sub">${esc(clientOf(r).name)} · ${esc(FORMS[r.form].name)} ${r.year}. An AI reviewer and Power Tax's rule checks confirm the return is complete and prepared correctly before filing documents can be printed.</p></div>
    <div class="row">${edit?`<button class="btn ai" data-act="alrun" data-v="ai" ${UI.alertsBusy?"disabled":""}>${UI.alertsBusy?'<span class="spin"></span> Checking…':(sample?"Run alerts check (AI + rules)":"Run alerts check")}</button>${sample?`<button class="btn" data-act="alrun" data-v="rules" ${UI.alertsBusy?"disabled":""}>Rules only</button>`:""}`:""}</div></div>
@@ -3753,7 +3753,19 @@ function applyInfo(r, info, src) {
   if (diff.length) r.aiConflicts = [...(r.aiConflicts || []), ...diff].slice(-40);
   return { filled, diff };
 }
-module.exports = { applyInfo, examples, strip, codes, parse, readWithAI, apply, qDone };
+// stage personal details read from a scanned ID / check for the preparer's approval (nothing on the return changes)
+function stageInfo(r, info, docId, src) {
+  const staged = []; r.review = [...(r.review || [])];
+  for (const [k, v] of Object.entries(info || {})) {
+    if (!INFO_LABEL[k] || v === "" || v == null) continue; const cur = (r.data || {})[k];
+    if (cur !== undefined && cur !== "" && String(cur).trim().toLowerCase() === String(v).trim().toLowerCase()) continue;
+    if (r.review.some((e) => e.docId === docId && e.key === k && String(e.value) === String(v) && e.status !== "rejected")) continue;
+    r.review.push({ id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), docId, key: k, value: v, box: `${INFO_LABEL[k]} (${src})`, status: "pending", at: Date.now(), src: "scan" });
+    staged.push(INFO_LABEL[k]);
+  }
+  return { staged };
+}
+module.exports = { applyInfo, stageInfo, INFO_LABEL, examples, strip, codes, parse, readWithAI, apply, qDone };
 
 return module.exports})();
 
@@ -4460,6 +4472,302 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-act
   else if(a==="wsfolder"){const r=cur();if(!r)return;await wsMakeFolder(clientOf(r),($("#ws_email")?.value||"").trim())}});
 // messages about the current client's folder name the platform
 const _toast30=toast;toast=function(m,...a){try{const r=cur();const P=r&&wsOf(clientOf(r));if(P&&typeof m==="string")m=wsSwap(m,P)}catch{}return _toast30(m,...a)};
+
+// ===================== DOCUMENT REVIEW, FILING, PDF COPIES AND WORKING PAPERS =====================
+// 1. Every document sits in a folder of the client's file tree (the Power Tax section folders, Permanent information,
+//    Client uploads). The preparer can move (reclassify) a document; in the client's shared folder the file is moved too.
+// 2. Amounts Claude reads from documents (uploads, sync and the nightly scan) wait in a review list. Approve or reject
+//    them one at a time, a document at a time, or all at once. Only approved entries change the return.
+// 3. Every document – PDF, image, Excel, CSV, text, Word – gets a PDF working-paper copy: a notes page listing what was
+//    taken from it and where it is on the return (with links), then the document itself. The original file is attached
+//    inside the PDF. Copies are kept in Power Tax's own storage, never in the client's folder.
+// 4. Fields filled from documents show a tag for each source document; tags in the review list and in the PDFs jump to
+//    the field on the return.
+// 5. The workpaper binder: cover, index, lead sheets per return section (return amount tied to the source documents)
+//    and every document copy, with W/P references (A-1, B-2 …) and links between them.
+UI.wp=UI.wp||{sel:new Set(),filter:"pending",busy:""};
+(()=>{const s=document.createElement("style");s.textContent=`.wpchip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border:1px solid var(--line-strong);border-radius:99px;padding:0 7px;background:var(--surface);color:var(--accent);cursor:pointer;white-space:nowrap}
+.wpchip:hover{border-color:var(--accent)}.wpchip.pend{color:var(--warn);border-color:var(--warn)}.wpchip.go{background:var(--accent-soft);border-color:transparent}
+.wpsrc{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.wpflash{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+.wpfold{border:1px solid var(--line);border-radius:6px;margin:6px 0;background:var(--surface)}.wpfold>summary{cursor:pointer;padding:6px 10px;font-weight:600;font-size:13px;display:flex;gap:8px;align-items:center}
+.wpdoc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:6px 10px;border-top:1px solid var(--line)}
+.wpdoc select{width:auto;max-width:190px;font-size:12px;padding:2px 4px}.wpref{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--amber-ink)}
+.rvrow td{white-space:normal;vertical-align:top}.rvrow.done td{opacity:.65}`;document.head.appendChild(s)})();
+
+// ---------- the file tree and W/P references ----------
+const WP_LET="ABCDEFGHIJKLMNO";
+function wpFolders(r){return[...PT_SEC[ptKind(r)],PT_PERM]}
+function wpSecOf(r,d){return d.ptSection||ptSectionFor(r,d)}
+function wpLetter(r,sec){if(sec===PT_PERM)return"P";if(sec===PT_IN)return"U";const i=PT_SEC[ptKind(r)].indexOf(sec);return i<0?"X":WP_LET[i]}
+function wpRefs(r){let ch=false;const used=new Set();(r.docs||[]).forEach(d=>{const L=wpLetter(r,wpSecOf(r,d));if(d.wpRef&&d.wpRef.split("-")[0]===L&&!used.has(d.wpRef))used.add(d.wpRef);else if(d.wpRef){delete d.wpRef;ch=true}});
+  (r.docs||[]).forEach(d=>{if(d.wpRef)return;const L=wpLetter(r,wpSecOf(r,d));let i=1;while(used.has(`${L}-${i}`))i++;d.wpRef=`${L}-${i}`;used.add(d.wpRef);ch=true});return ch}
+const wpRef=(r,d)=>{if(!d.wpRef)wpRefs(r);return d.wpRef||"?"};
+const wpDocOf=(r,id)=>(r.docs||[]).find(d=>d.id===id);
+async function wpMove(r,d,sec){if(!canEditRet(r))throw new Error("This return is read only for you.");if(wpSecOf(r,d)===sec&&d.ptSection)return;const c=clientOf(r);
+  if(d.remoteUri&&!d.missing){if(!mcp)throw new Error("The client's folder isn't available in this view, so the file can't be moved.");const yr=ptYear(r);
+    const dest=sec===PT_PERM?c.pt?.perm?.itemId:yr?.secs?.[sec]?.itemId;if(!dest)throw new Error("Set up the client's Power Tax folders first (Sync).");
+    const{driveId,itemId}=uriParts(d.remoteUri);await m365("sharepoint_move_item",{driveId,itemId,destinationParentItemId:dest})}
+  const from=wpSecOf(r,d);d.ptSection=sec;d.inbox=false;d.reclassified={from,at:Date.now(),by:mePrep()?.name||accountLabel()};delete d.wpRef;wpRefs(r);
+  put("returns",r.id,r,{now:true});try{audit("Document reclassified",`${clientOf(r).name} ${r.year}: ${d.name} – ${from} → ${sec}`)}catch{}}
+
+// ---------- the review list ----------
+const RV_GATES={wages:"has_w2",taxable_int:"has_int",ord_div:"has_int",qual_div:"has_int",taxexempt_int:"has_int",st_gain:"has_cg",lt_gain:"has_cg",ira_taxable:"has_ret",pen_taxable:"has_ret",c_gross:"has_c",c_exp:"has_c",e_rents:"has_e",k1_ord:"has_e",ubi_gross:"has_ubi"};
+const wpDef=(r,k)=>allFields(r).find(f=>f.key===k);
+const PII_KEYS=/ssn|^ein$|^tin$|dd_account|dd_routing|dl_num|ippin/;
+function wpShow(r,k,v){const def=wpDef(r,k);if(v===undefined||v===null||v==="")return"";if(def?.type==="money")return fmt(n(v));if(PII_KEYS.test(k)&&!can("clients.pii")){const s=String(v).replace(/\s/g,"");return"•••"+s.slice(-4)}
+  if(def?.type==="sel")return def.o.on?.[v]||String(v);if(def?.type==="yn")return v==="yes"?"Yes":v==="no"?"No":String(v);return String(v)}
+function wpWhere(r,k){const def=wpDef(r,k);if(!def)return{sec:"Return",label:(PTR?.INFO_LABEL||{})[k]||k,ref:""};return{sec:def.sec.t,label:def.label,ref:def.sec.ref||"",secId:def.sec.id}}
+function rvList(r){return r.review||(r.review=[])}
+function rvAdd(r,x){const d=wpDocOf(r,x.docId);let added=0;const L=rvList(r);
+  for(const f of x.fields||[]){if(f.value===""||f.value==null)continue;if(L.some(e=>e.docId===x.docId&&e.key===f.key&&String(e.value)===String(f.value)&&e.status!=="rejected"))continue;
+    L.push({id:"e"+uid(),docId:x.docId,key:f.key,value:f.value,box:f.label||"",status:"pending",at:Date.now(),src:"ai"});added++}
+  if(d){d.aiNotes=[...new Set([...(d.aiNotes||[]),...(x.notes||[])])].slice(-12);if(d.wp)d.wp.stale=true}return added}
+// value a field gets from its approved entries (money: added together, e.g. several W-2s)
+function rvTotal(r,k,ex){const def=wpDef(r,k);const ok=rvList(r).filter(e=>e.key===k&&(e.status==="approved"||e===ex));if(!ok.length)return undefined;
+  return def?.type==="money"?Math.round(ok.reduce((s,e)=>s+n(e.value),0)*100)/100:ok[ok.length-1].value}
+const same=(a,b,money)=>money?Math.abs(n(a)-n(b))<0.005:String(a??"").trim().toLowerCase()===String(b??"").trim().toLowerCase();
+// approve entries; a value typed by hand is never replaced unless the preparer says so (replace)
+const RV_INFO=new Set(["tp_dob","sp_dob","tp_dl_num","sp_dl_num","tp_dl_state","sp_dl_state","tp_dl_issue","sp_dl_issue","tp_dl_exp","sp_dl_exp","phone","email","addr","city","state","zip","dd_routing","dd_account","dd_type"]);
+function rvApprove(r,ids,{replace=false}={}){const by=mePrep()?.name||accountLabel();r.data=r.data||{};r.wpSrc=r.wpSrc||{};let ok=0,held=0;const touched=new Set();
+  for(const e of rvList(r).filter(x=>ids.includes(x.id)&&x.status==="pending")){const def=wpDef(r,e.key);const money=def?.type==="money";const curV=r.data[e.key];
+    const blank=curV===undefined||curV==="";const fromDocs=!!r.wpSrc[e.key]||(r.ai?.fields||[]).includes(e.key);const total=rvTotal(r,e.key,e);
+    if(!blank&&!fromDocs&&!replace&&!same(curV,total,money)){e.conflict=curV;held++;continue}
+    e.status="approved";e.by=by;e.decided=Date.now();delete e.conflict;r.data[e.key]=total;r.wpSrc[e.key]=true;if(RV_GATES[e.key]&&money&&n(total))r.data[RV_GATES[e.key]]="yes";
+    if(r.ai?.fields?.includes(e.key))r.ai.fields=r.ai.fields.filter(k=>k!==e.key);touched.add(e.docId);ok++}
+  if(ok&&["Setup","Awaiting docs"].includes(stat(r)))r.status="Preparation";
+  // personal details approved: the nightly scan rewrites the client's questionnaire with them
+  if(ok&&r.organizer?.xlsx&&rvList(r).some(e=>ids.includes(e.id)&&e.status==="approved"&&RV_INFO.has(e.key)))r.organizer={...r.organizer,infoChanged:Date.now()};
+  touched.forEach(id=>{const d=wpDocOf(r,id);if(d?.wp)d.wp.stale=true});
+  if(ok){put("returns",r.id,r,{now:true});try{audit("Document entries approved",`${clientOf(r).name} ${r.form} ${r.year}: ${ok} entr${ok===1?"y":"ies"}`)}catch{}}
+  if(ok)wpQueue(r,[...touched]);return{ok,held}}
+function rvReject(r,ids){const by=mePrep()?.name||accountLabel();let k=0;rvList(r).filter(x=>ids.includes(x.id)&&x.status==="pending").forEach(e=>{e.status="rejected";e.by=by;e.decided=Date.now();delete e.conflict;k++;const d=wpDocOf(r,e.docId);if(d?.wp)d.wp.stale=true});
+  if(k){put("returns",r.id,r,{now:true});try{audit("Document entries rejected",`${clientOf(r).name} ${r.form} ${r.year}: ${k}`)}catch{}}return k}
+// undo: back to pending; a field filled only from documents is recalculated from what is still approved
+function rvUndo(r,id){const e=rvList(r).find(x=>x.id===id);if(!e||e.status==="pending")return;const was=e.status;e.status="pending";delete e.by;delete e.decided;
+  if(was==="approved"&&r.wpSrc?.[e.key]){const t=rvTotal(r,e.key);r.data[e.key]=t===undefined?"":t;if(t===undefined)delete r.wpSrc[e.key]}
+  const d=wpDocOf(r,e.docId);if(d?.wp)d.wp.stale=true;put("returns",r.id,r,{now:true})}
+
+// Claude's results go to the review list instead of straight onto the return
+const _analyze31=analyze;analyze=async function(){const r=cur();const before=UI.ai.results.length;await _analyze31();if(!r)return;const res=UI.ai.results.slice(before);UI.ai.results=UI.ai.results.slice(0,before);let n_=0,bad=0;
+  for(const x of res){const d=wpDocOf(r,x.docId);if(x.error){bad++;if(d)d.aiErr=x.error;continue}if(d)delete d.aiErr;n_+=rvAdd(r,x)}
+  UI.ai.log=`Read ${res.length} document${res.length===1?"":"s"}: ${n_} entr${n_===1?"y":"ies"} waiting for your review below${bad?`; ${bad} couldn't be read (see the file list)`:""}.`;UI.wp.filter="pending";
+  put("returns",r.id,r,{now:true});wpQueue(r,res.map(x=>x.docId))};
+ptAutoImport=async function(r){if(!sample||S.firm?.ptAutoAI===false||r!==cur())return 0;const docs=(r.docs||[]).filter(d=>d.pendingAI&&!d.missing&&PT_AI_EXT.test(d.name));if(!docs.length)return 0;
+  const keep=new Set(UI.dsel);const n0=rvList(r).length;UI.dsel=new Set(docs.map(d=>d.id));try{await analyze()}finally{UI.dsel=keep;UI.ai.log=""}
+  docs.forEach(d=>{d.pendingAI=false;d.autoAI={at:Date.now(),n:rvList(r).filter(e=>e.docId===d.id).length,err:d.aiErr||""}});put("returns",r.id,r,{now:true});
+  return{n:rvList(r).length-n0,docs:docs.length,conflicts:0}};
+// the old "build from checked values" button approves the list
+applyAI=function(){const r=cur();if(!r)return;const res=rvApprove(r,rvList(r).filter(e=>e.status==="pending").map(e=>e.id));toast(`${res.ok} approved${res.held?`, ${res.held} held – a different amount was typed by hand`:""}.`)};
+const _toast31=toast;toast=function(m,...a){if(typeof m==="string")m=m.replace(/(\d+) amounts? placed on the return by AI/,"$1 entries read for your review").replace(/AI placed (\d+) amounts from new client documents\./,"$1 entries from new client documents are waiting for your review (Documents & AI).");return _toast31(m,...a)};
+
+// ---------- jump to a field on the return ----------
+function wpGo(k){const r=cur();const def=r&&wpDef(r,k);if(!def){toast("That entry isn't on this return's input screens.",true);return}closeModal();UI.tab="return";UI.form=null;UI.sec=def.sec.id;render();
+  setTimeout(()=>{const el=document.getElementById("fld_"+k);const box=el?.closest("label.f")||el;if(!box){toast(`${def.label} is in ${def.sec.t} – answer that section's Yes/No question to show it.`);window.scrollTo(0,0);return}
+    box.scrollIntoView({block:"center"});box.classList.add("wpflash");try{el.focus({preventScroll:true})}catch{}setTimeout(()=>box.classList.remove("wpflash"),2600)},60)}
+const wpLink=(r,k)=>`${location.origin}${location.pathname}?ptret=${encodeURIComponent(r.id)}&ptfield=${encodeURIComponent(k)}`;
+const wpTag=(r,k)=>{const w=wpWhere(r,k);return`<button class="wpchip go" data-act="wpgo" data-v="${esc(k)}" title="Go to this entry on the return">→ ${esc(w.sec)} › ${esc(w.label)}</button>`};
+// source tags under fields filled from documents
+const _fieldHTML31=fieldHTML;fieldHTML=function(r,f,big){const h=_fieldHTML31(r,f,big);const k=f[0];const L=(r.review||[]).filter(e=>e.key===k&&e.status!=="rejected");if(!L.length||!h.endsWith("</label>"))return h;
+  const tags=L.map(e=>{const d=wpDocOf(r,e.docId);return`<button type="button" class="wpchip ${e.status==="pending"?"pend":""}" data-act="wpdoc" data-v="${esc(e.docId)}" title="${esc((d?.name||"")+(e.box?" – "+e.box:""))}">📄 ${esc(d?wpRef(r,d):"?")} ${esc((d?.ai?.docType||d?.name||"").slice(0,22))}${e.status==="pending"?" · to review":""}</button>`}).join("");
+  return h.slice(0,-8)+`<span class="wpsrc">${tags}</span></label>`};
+
+// ---------- Documents & AI: file tree by folder, review list, working papers ----------
+function wpCopyState(r,d){if(!d.wp)return"none";return d.wp.stale||d.wp.ref!==wpRef(r,d)||d.wp.sig!==wpSig(r,d)?"stale":"ok"}
+function wpTree(r){wpRefs(r);const docs=r.docs||[];const ed=canEditRet(r);const by={};docs.forEach(d=>{const s=wpSecOf(r,d);(by[s]=by[s]||[]).push(d)});
+  const order=[PT_IN,...PT_SEC[ptKind(r)],PT_PERM,...Object.keys(by).filter(s=>s!==PT_IN&&s!==PT_PERM&&!PT_SEC[ptKind(r)].includes(s))];
+  const opts=d=>[...(wpSecOf(r,d)===PT_IN?[PT_IN]:[]),...wpFolders(r)].map(s=>`<option value="${esc(s)}" ${wpSecOf(r,d)===s?"selected":""}>${esc(s)}</option>`).join("");
+  const row=d=>{const es=(r.review||[]).filter(e=>e.docId===d.id);const p=es.filter(e=>e.status==="pending").length,a=es.filter(e=>e.status==="approved").length;const cs=wpCopyState(r,d);
+    return`<div class="wpdoc"><input type="checkbox" data-act="dsel" data-v="${d.id}" ${UI.dsel.has(d.id)?"checked":""} aria-label="Select ${esc(d.name)}">
+     <div style="min-width:0"><div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><span class="wpref">${esc(wpRef(r,d))}</span><button class="btn sm" style="border:0;padding:0;background:none;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:500" data-act="wpdoc" data-v="${d.id}" title="${esc(d.name)}">${esc(d.name)}</button></div>
+      <div class="row small" style="gap:6px;margin-top:2px">${d.ai?.docType?`<span class="badge ai">${esc(d.ai.docType)}</span>`:""}${d.remoteUri?'<span class="badge teams">CLIENT FOLDER</span>':""}${d.assetId||UI.blobs[d.id]?'<span class="badge local">POWER TAX</span>':""}${d.missing?'<span class="badge" title="No longer in the client\'s folder">MISSING</span>':""}
+      ${p?`<span class="warnc">${p} to review</span>`:""}${a?`<span class="good">${a} approved</span>`:""}${d.aiErr?`<span class="bad" title="${esc(d.aiErr)}">couldn't be read</span>`:""}${d.pendingAI?'<span class="muted">waiting to be read</span>':""}
+      <span class="muted">PDF copy: ${cs==="ok"?"✓ kept":cs==="stale"?"needs update":"not made yet"}</span></div></div>
+     <div class="row" style="gap:4px;justify-content:flex-end">${ed?`<select data-wpmove="${d.id}" aria-label="Folder for ${esc(d.name)}" title="Move to another folder">${opts(d)}</select>`:""}${d.remoteWebUrl?`<a class="btn sm" href="${esc(d.remoteWebUrl)}" target="_blank" rel="noopener" title="Open the original">↗</a>`:""}${ed?`<button class="btn sm" data-act="deldoc" data-v="${d.id}" aria-label="Remove from index">✕</button>`:""}</div></div>`};
+  return`<h2 style="margin-top:16px">Client file tree (${docs.length})</h2><p class="small muted" style="margin:0 0 6px">Documents by folder, with their working-paper reference. Use the folder list on a document to reclassify it${(r.docs||[]).some(d=>d.remoteUri)?" – the file moves in the client's folder too":""}.</p>
+   ${order.filter(s=>by[s]?.length).map(s=>`<details class="wpfold" open><summary>📁 ${esc(s)} <span class="wpref">${esc(wpLetter(r,s))}</span><span class="small muted" style="margin-left:auto">${by[s].length}</span></summary>${by[s].sort((a,b)=>(a.wpRef||"").localeCompare(b.wpRef||"",undefined,{numeric:true})).map(row).join("")}</details>`).join("")||'<p class="muted small">No documents yet. Upload files or sync with the client\'s folder.</p>'}`}
+function rvPanel(r){const L=rvList(r);const ed=canEditRet(r);const pend=L.filter(e=>e.status==="pending");const show=UI.wp.filter==="all"?L:pend;if(!L.length)return"";
+  const byDoc={};show.forEach(e=>(byDoc[e.docId]=byDoc[e.docId]||[]).push(e));
+  const row=e=>{const def=wpDef(r,e.key);const money=def?.type==="money";const curV=r.data?.[e.key];const conflict=e.status==="pending"&&e.conflict!==undefined;
+    return`<tr class="rvrow ${e.status!=="pending"?"done":""}"><td style="width:26px">${e.status==="pending"&&ed?`<input type="checkbox" data-rvsel="${e.id}" ${UI.wp.sel.has(e.id)?"checked":""} aria-label="Select entry">`:""}</td>
+     <td>${esc(e.box||"–")}${e.src==="scan"?'<div class="small muted">nightly scan</div>':""}</td><td class="r num">${esc(wpShow(r,e.key,e.value))}</td><td>${wpTag(r,e.key)}${conflict?`<div class="small warnc">On the return now: ${esc(wpShow(r,e.key,curV))} (typed by hand)</div>`:""}</td>
+     <td>${e.status==="pending"?(ed?`<div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn sm primary" data-act="rvok" data-v="${e.id}">Approve</button>${conflict?`<button class="btn sm" data-act="rvreplace" data-v="${e.id}" title="Replace the typed amount">Replace</button>`:""}<button class="btn sm" data-act="rvno" data-v="${e.id}">Reject</button></div>`:'<span class="muted small">Pending</span>')
+       :`<span class="pill ${e.status==="approved"?"st-4":"st-5"}">${e.status==="approved"?"Approved":"Rejected"}</span><div class="small muted">${esc(e.by||"")}</div>${ed?`<button class="btn sm" style="margin-top:2px" data-act="rvundo" data-v="${e.id}">Undo</button>`:""}`}</td></tr>`};
+  return`<div class="panel"><div class="spread"><div><h2 style="margin:0">Entries read from documents</h2><div class="small muted">${pend.length} to review · ${L.filter(e=>e.status==="approved").length} approved · ${L.filter(e=>e.status==="rejected").length} rejected. Only approved entries change the return; an amount typed by hand is never replaced without your say-so.</div></div>
+    <div class="row" style="gap:4px"><button class="btn sm ${UI.wp.filter==="pending"?"amber":""}" data-act="rvfilter" data-v="pending">To review</button><button class="btn sm ${UI.wp.filter==="all"?"amber":""}" data-act="rvfilter" data-v="all">All</button></div></div>
+   ${ed&&pend.length?`<div class="row" style="margin:10px 0"><button class="btn primary" data-act="rvall">Approve all ${pend.length}</button><button class="btn" data-act="rvselok" ${UI.wp.sel.size?"":"disabled"}>Approve selected (${UI.wp.sel.size})</button><button class="btn" data-act="rvselno" ${UI.wp.sel.size?"":"disabled"}>Reject selected</button></div>`:""}
+   ${Object.entries(byDoc).map(([id,es])=>{const d=wpDocOf(r,id);const p=es.filter(e=>e.status==="pending").length;return`<div style="margin-top:12px"><div class="spread"><div><span class="wpref">${esc(d?wpRef(r,d):"?")}</span> <button class="btn sm" style="border:0;padding:0;background:none;font-weight:700" data-act="wpdoc" data-v="${esc(id)}">${esc(d?.name||"Removed document")}</button> ${d?.ai?.docType?`<span class="badge ai">${esc(d.ai.docType)}</span>`:""}</div>
+     ${ed&&p?`<div class="row" style="gap:4px"><button class="btn sm" data-act="rvdocok" data-v="${esc(id)}">Approve all ${p} from this document</button><button class="btn sm" data-act="rvdocno" data-v="${esc(id)}">Reject all</button></div>`:""}</div>
+     ${(d?.aiNotes||[]).map(t=>`<p class="note ai small" style="margin:4px 0">${esc(t)}</p>`).join("")}
+     <div class="tablewrap" style="margin-top:4px"><table><thead><tr><th></th><th>On the document</th><th class="r">Value</th><th>Goes to</th><th></th></tr></thead><tbody>${es.map(row).join("")}</tbody></table></div></div>`}).join("")||'<p class="small muted" style="margin-top:10px">Nothing waiting for review.</p>'}</div>`}
+function wpPanel(r){const docs=r.docs||[];const need=docs.filter(d=>wpCopyState(r,d)!=="ok").length;const b=r.wpBinder;
+  return`<div class="panel"><h2>Working papers</h2><p class="small">A PDF copy of every document – PDF, image, Excel, CSV or text – with a notes page showing what was taken from it and where it is on the return, linked to the entry. The original file is attached inside the PDF. Copies are kept in Power Tax, not in the client's folder.</p>
+   <div class="row"><button class="btn" data-act="wpcopies" ${UI.wp.busy||!docs.length?"disabled":""}>${need?`Make PDF copies (${need})`:"PDF copies are up to date"}</button><button class="btn primary" data-act="wpbinder" ${UI.wp.busy||!docs.length?"disabled":""}>Build workpaper binder</button></div>
+   ${UI.wp.busy?`<p class="note info" style="margin:8px 0 0"><span class="spin"></span> ${esc(UI.wp.busy)}</p>`:""}
+   ${b?`<p class="small" style="margin:8px 0 0">Last binder: ${new Date(b.at).toLocaleString()} by ${esc(b.by||"")} · ${b.pages} pages · ${b.docs} documents <button class="btn sm" data-act="wpbdl">⬇ Download</button></p>`:""}
+   <p class="small muted" style="margin:8px 0 0">The binder: cover, index, lead sheets for each return section (return amounts tied to the documents, with any differences), then every document copy. References: ${PT_SEC[ptKind(r)].map(s=>wpLetter(r,s)+" "+esc(s.replace(/^\d+ /,"").replace(/ \(.*/,""))).join(" · ")} · P Permanent information · U Client uploads.</p></div>`}
+const _vDocs31=vDocs;vDocs=function(){let h=_vDocs31();const r=cur();if(!r)return h;
+  const i=h.indexOf('<h2 style="margin-top:16px">In Power Tax ('),j=h.indexOf('<p class="small muted">Sync sends',i);if(i>=0&&j>i)h=h.slice(0,i)+wpTree(r)+h.slice(j);
+  const k=h.indexOf('<div class="stack"><div class="panel"><h2>AI preliminary return</h2>');if(k>=0){const end=h.indexOf("</div>",h.indexOf('data-act="aireview"',k));const close=h.indexOf("</div>",end+6);
+    h=h.slice(0,close+6)+rvPanel(r)+wpPanel(r)+h.slice(close+6)}
+  return h.replace("then let Claude read them and map amounts to","then let Claude read them and propose amounts for").replace("Nothing changes on the return until you approve the values.","The amounts wait below for your approval – nothing changes on the return until you approve them.")};
+
+// ---------- document details ----------
+function wpDocModal(r,d){const es=(r.review||[]).filter(e=>e.docId===d.id);const cs=wpCopyState(r,d);
+  modal(`<div class="spread"><div><div class="wpref">W/P ${esc(wpRef(r,d))}</div><h2 style="margin:2px 0 0">${esc(d.name)}</h2><div class="small muted">${esc(d.ai?.docType||"Document")}${d.ai?.issuer?" · "+esc(d.ai.issuer):""} · ${esc(wpSecOf(r,d))}</div></div><button class="btn" data-act="mclose">Close</button></div>
+   ${d.ai?.summary?`<p class="small">${esc(d.ai.summary)}</p>`:""}${d.aiErr?`<p class="note bad small">${esc(d.aiErr)}</p>`:""}
+   <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>On the document</th><th class="r">Value</th><th>On the return</th><th>Status</th></tr></thead><tbody>
+   ${es.map(e=>`<tr class="rvrow"><td>${esc(e.box||"–")}</td><td class="r num">${esc(wpShow(r,e.key,e.value))}</td><td>${wpTag(r,e.key)}</td><td>${e.status==="approved"?"Approved":e.status==="rejected"?"Rejected":"To review"}</td></tr>`).join("")||'<tr><td colspan="4" class="muted">No amounts were taken from this document.</td></tr>'}</tbody></table></div>
+   <div class="row" style="margin-top:12px"><button class="btn primary" data-act="wpcopy" data-v="${d.id}">${cs==="ok"?"⬇ Download PDF copy":"Make & download PDF copy"}</button>${d.remoteWebUrl?`<a class="btn" href="${esc(d.remoteWebUrl)}" target="_blank" rel="noopener">Open original ↗</a>`:""}</div>
+   <p class="small muted" style="margin-bottom:0">${cs==="ok"?`PDF copy kept ${new Date(d.wp.at).toLocaleString()}.`:cs==="stale"?"The PDF copy is out of date (entries changed since it was made).":"No PDF copy yet."}</p>`);const b=$("#overlay .box");if(b)b.style.maxWidth="820px"}
+
+// ---------- PDF building ----------
+const WPC={navy:[.043,.239,.525],amber:[.949,.647,.086],ink:[.08,.13,.23],muted:[.35,.4,.48],line:[.82,.85,.9],warn:[.6,.38,0],bad:[.69,.21,.18],good:[.17,.48,.28]};
+const wpRgb=c=>PDFLib.rgb(...c);
+const wpTxt=s=>String(s??"").replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/›/g,">").replace(/→/g,"->").replace(/…/g,"...").replace(/[•·]/g,"-").replace(/✓/g,"").replace(/[^\x20-\x7E\xA0-\xFF]/g,"");
+function wpWrap(text,font,size,w){const out=[];for(const para of wpTxt(text).split("\n")){let line="";for(const word of para.split(/\s+/)){const t=line?line+" "+word:word;if(font.widthOfTextAtSize(t,size)<=w)line=t;else{if(line)out.push(line);let x=word;while(font.widthOfTextAtSize(x,size)>w&&x.length>1){let k=x.length;while(k>1&&font.widthOfTextAtSize(x.slice(0,k),size)>w)k--;out.push(x.slice(0,k));x=x.slice(k)}line=x}}out.push(line)}return out}
+function wpAnnot(doc,page,rect,action){const a=doc.context.obj({Type:"Annot",Subtype:"Link",Rect:rect,Border:[0,0,0],A:action});const ref=doc.context.register(a);page.node.addAnnot(ref)}
+const wpUri=(doc,u)=>doc.context.obj({Type:"Action",S:"URI",URI:PDFLib.PDFString.of(u)});
+const wpGoto=(doc,pageRef)=>doc.context.obj({Type:"Action",S:"GoTo",D:[pageRef,"XYZ",null,null,null]});
+async function wpFonts(doc){return{f:await doc.embedFont(PDFLib.StandardFonts.Helvetica),b:await doc.embedFont(PDFLib.StandardFonts.HelveticaBold),m:await doc.embedFont(PDFLib.StandardFonts.Courier)}}
+// a page writer with automatic page breaks
+function wpWriter(doc,F,head){const W=612,H=792,M=40;const w={doc,F,page:null,y:0,pages:[]};
+  w.newPage=()=>{w.page=doc.addPage([W,H]);w.pages.push(w.page);w.page.drawRectangle({x:0,y:H-46,width:W,height:46,color:wpRgb(WPC.navy)});w.page.drawRectangle({x:0,y:H-49,width:W,height:3,color:wpRgb(WPC.amber)});
+    w.page.drawText(wpTxt(head.left),{x:M,y:H-30,size:12,font:F.b,color:PDFLib.rgb(1,1,1)});const rt=wpTxt(head.right||"");w.page.drawText(rt,{x:W-M-F.f.widthOfTextAtSize(rt,9),y:H-29,size:9,font:F.f,color:PDFLib.rgb(1,1,1)});w.y=H-72;return w.page};
+  w.need=h=>{if(!w.page||w.y-h<56)w.newPage()};
+  w.text=(t,{size=10,font=F.f,color=WPC.ink,x=M,width=W-2*M,gap=3}={})=>{for(const l of wpWrap(t,font,size,width)){w.need(size+gap);w.page.drawText(l,{x,y:w.y-size,size,font,color:wpRgb(color)});w.y-=size+gap}};
+  w.space=h=>{w.y-=h};w.rule=()=>{w.need(8);w.page.drawLine({start:{x:M,y:w.y-3},end:{x:W-M,y:w.y-3},thickness:.6,color:wpRgb(WPC.line)});w.y-=8};
+  // table rows: cols=[{x,w,text,font,color,link,goto,align}]
+  w.row=(cols,{size=9,fill=null}={})=>{const lines=cols.map(c=>wpWrap(c.text,c.font||F.f,size,c.w));const h=Math.max(...lines.map(l=>l.length))*(size+2.5)+5;w.need(h);
+    if(fill)w.page.drawRectangle({x:M-2,y:w.y-h+1,width:W-2*M+4,height:h,color:wpRgb(fill)});
+    cols.forEach((c,i)=>{lines[i].forEach((l,j)=>{const f=c.font||F.f;const tx=c.align==="r"?c.x+c.w-f.widthOfTextAtSize(l,size):c.x;w.page.drawText(l,{x:tx,y:w.y-size-1-j*(size+2.5),size,font:f,color:wpRgb(c.color||WPC.ink)})});
+      const rect=[c.x,w.y-h+2,c.x+c.w,w.y];if(c.link)wpAnnot(doc,w.page,rect,wpUri(doc,c.link));if(c.goto)wpAnnot(doc,w.page,rect,wpGoto(doc,c.goto))});
+    w.y-=h;w.page.drawLine({start:{x:M,y:w.y+1},end:{x:W-M,y:w.y+1},thickness:.4,color:wpRgb(WPC.line)})};
+  return w}
+// the document itself, in a form a PDF can hold
+async function wpToPng(blob){const bmp=await createImageBitmap(blob);const cv=document.createElement("canvas");cv.width=bmp.width;cv.height=bmp.height;cv.getContext("2d").drawImage(bmp,0,0);return new Uint8Array(await(await new Promise(ok=>cv.toBlob(ok,"image/png"))).arrayBuffer())}
+async function wpXlsxRows(bytes){try{const E=await loadExcelJS();const wb=new E.Workbook();await wb.xlsx.load(bytes);const out=[];wb.eachSheet(ws=>{const rows=[];ws.eachRow({includeEmpty:false},row=>{const v=[];row.eachCell({includeEmpty:true},c=>{if(c.isMerged&&c.master!==c){v.push("");return}let x=c.value;if(x&&typeof x==="object")x=x.result??x.text??(x.richText?x.richText.map(t=>t.text).join(""):x instanceof Date?x.toISOString().slice(0,10):"");v.push(x==null?"":String(x))});rows.push(v)});out.push({name:ws.name,rows})});return out}catch(e){return null}}
+async function wpOriginal(d){const nm=(d.name||"").toLowerCase();const ext=(nm.match(/\.([a-z0-9]+)$/)||[])[1]||"";
+  const typeOf=t=>t||(ext==="pdf"?"application/pdf":/^(png|jpe?g|gif|webp)$/.test(ext)?"image/"+ext.replace("jpg","jpeg"):"");
+  let blob=UI.blobs[d.id];if(!blob&&d.assetUrl){try{const res=await fetch(d.assetUrl);if(res.ok)blob=await res.blob()}catch{}}
+  if(blob){const bytes=new Uint8Array(await blob.arrayBuffer());const t=typeOf(blob.type);return{bytes,type:t,ext}}
+  if(d.remoteUri&&mcp){const res=await m365("read_resource",{uri:d.remoteUri});const bin=b=>{const s=atob(b);const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a};
+    for(const b of res.content||[]){if(b.type==="document"&&b.data)return{bytes:bin(b.data),type:b.mimeType||"application/pdf",ext,converted:b.mimeType==="application/pdf"&&ext!=="pdf"};if(b.type==="image"&&b.data)return{bytes:bin(b.data),type:b.mimeType||"image/png",ext}}
+    const t=texts(res).join("\n");if(t)return{text:t,type:"text/plain",ext}}
+  return{none:d.remoteUri?"The client's folder isn't available in this view.":"The file's content isn't stored in this session."}}
+// notes page + the document's pages; returns the first page
+async function wpDocInto(doc,F,r,d,{binder=false}={}){const c=clientOf(r);const ref=wpRef(r,d);const es=(r.review||[]).filter(e=>e.docId===d.id);
+  const w=wpWriter(doc,F,{left:`WORKPAPER ${ref}`,right:`${S.firm?.name?S.firm.name+"  |  ":""}${c.name} - ${FORMS[r.form].name} ${r.year}`});w.newPage();const first=w.page;
+  w.text(d.name,{size:15,font:F.b});w.space(2);
+  const meta=[["Document",[d.ai?.docType,d.ai?.issuer,d.ai?.taxYear?"tax year "+d.ai.taxYear:""].filter(Boolean).join(" - ")||"Not read yet"],["Folder",wpSecOf(r,d)],["Received",`${d.addedAt?new Date(d.addedAt).toLocaleDateString():""}${d.source==="teams"?" from the client's folder":d.source?" - "+d.source:" - uploaded to Power Tax"}`],
+    ...(d.reclassified?[["Reclassified",`from ${d.reclassified.from} by ${d.reclassified.by||""} on ${new Date(d.reclassified.at).toLocaleDateString()}`]]:[]),["Summary",d.ai?.summary||""]].filter(x=>x[1]);
+  meta.forEach(([k,v])=>w.row([{x:40,w:90,text:k,font:F.b,color:WPC.muted},{x:132,w:440,text:v}],{size:9}));
+  if(d.remoteWebUrl)w.row([{x:40,w:90,text:"Original",font:F.b,color:WPC.muted},{x:132,w:440,text:"Open in the client's folder",color:WPC.navy,link:d.remoteWebUrl}],{size:9});
+  w.space(10);w.text("Taken from this document and where it is on the return",{size:11,font:F.b,color:WPC.navy});w.space(2);
+  const cols=[{x:40,w:118},{x:162,w:78},{x:246,w:240},{x:492,w:80}];
+  w.row([{...cols[0],text:"On the document",font:F.b},{...cols[1],text:"Value",font:F.b,align:"r"},{...cols[2],text:"On the return (link)",font:F.b},{...cols[3],text:"Status",font:F.b}],{fill:[.93,.95,.98]});
+  if(!es.length)w.row([{x:40,w:532,text:"No amounts were taken from this document.",color:WPC.muted}]);
+  es.forEach(e=>{const wh=wpWhere(r,e.key);w.row([{...cols[0],text:e.box||"-"},{...cols[1],text:wpShow(r,e.key,e.value),align:"r",font:F.m},{...cols[2],text:`${wh.sec} > ${wh.label}${wh.ref?` (${wh.ref})`:""}`,color:WPC.navy,link:AZ.on?wpLink(r,e.key):null},
+    {...cols[3],text:e.status==="approved"?`Approved${e.by?" - "+e.by:""}`:e.status==="rejected"?"Rejected":"To review",color:e.status==="approved"?WPC.good:e.status==="rejected"?WPC.bad:WPC.warn}])});
+  if((d.aiNotes||[]).length){w.space(8);w.text("Notes",{size:11,font:F.b,color:WPC.navy});d.aiNotes.forEach(t=>w.text("- "+t,{size:9}))}
+  // the document itself
+  let o=null;try{o=await wpOriginal(d)}catch(e){o={none:e.message||String(e)}}
+  const stamp=(p)=>{const{width,height}=p.getSize();const t=wpTxt(`W/P ${ref}  |  ${d.name}`).slice(0,90);const tw=F.f.widthOfTextAtSize(t,7);p.drawRectangle({x:width-tw-18,y:height-15,width:tw+12,height:12,color:PDFLib.rgb(1,1,1),opacity:.85});p.drawText(t,{x:width-tw-12,y:height-12,size:7,font:F.f,color:wpRgb(WPC.navy)})};
+  const textPages=(title,lines)=>{const v=wpWriter(doc,F,{left:`WORKPAPER ${ref}`,right:title});v.newPage();lines.forEach(l=>v.text(l,{size:8,font:F.m,gap:2}));return v.pages};
+  let shown="";
+  if(o.none){w.space(10);w.text("The document's pages couldn't be added: "+o.none,{size:9,color:WPC.bad})}
+  else if(o.text!==undefined||/^text\/|csv|json/.test(o.type)||/^(txt|csv|json|tsv|md)$/.test(o.ext)){const t=o.text??new TextDecoder().decode(o.bytes);textPages(d.name,t.slice(0,300000).split(/\r?\n/));shown="text"}
+  else if(o.type==="application/pdf"||(o.bytes&&String.fromCharCode(...o.bytes.slice(0,4))==="%PDF")){try{const src=await PDFLib.PDFDocument.load(o.bytes,{ignoreEncryption:true});const pages=await doc.copyPages(src,src.getPageIndices());pages.forEach(p=>{doc.addPage(p);stamp(p)});shown=o.converted?"pdf-converted":"pdf"}catch(e){w.text("The PDF couldn't be copied ("+(e.message||e)+"). The original is attached to this file.",{size:9,color:WPC.bad})}}
+  else if(/^image\//.test(o.type)){try{const img=o.type==="image/png"?await doc.embedPng(o.bytes):/jpe?g/.test(o.type)?await doc.embedJpg(o.bytes):await doc.embedPng(await wpToPng(new Blob([o.bytes],{type:o.type})));
+      const p=doc.addPage([612,792]);const s=Math.min(532/img.width,690/img.height,1.5);p.drawImage(img,{x:(612-img.width*s)/2,y:742-img.height*s,width:img.width*s,height:img.height*s});stamp(p);shown="image"}catch(e){w.text("The image couldn't be added ("+(e.message||e)+").",{size:9,color:WPC.bad})}}
+  else if(/^xlsx?$/.test(o.ext)||/spreadsheet|excel/.test(o.type)){const sheets=await wpXlsxRows(o.bytes);if(sheets){sheets.forEach(sh=>{const widths=[];sh.rows.forEach(rw=>rw.forEach((v,i)=>widths[i]=Math.min(28,Math.max(widths[i]||0,v.length))));
+      textPages(`${d.name} - sheet ${sh.name}`,[`Sheet: ${sh.name}`,"",...sh.rows.map(rw=>rw.map((v,i)=>v.slice(0,28).padEnd(widths[i])).join(" | "))])});shown="sheet"}
+    else w.text("The spreadsheet couldn't be shown as pages. The original is attached to this file.",{size:9,color:WPC.muted})}
+  else w.text(`A ${o.ext?o.ext.toUpperCase()+" ":""}file can't be shown as pages here. The original is attached to this PDF${d.remoteWebUrl?" and kept in the client's folder":""}.`,{size:9,color:WPC.muted});
+  // keep the original file inside the PDF (anything that isn't already the PDF itself)
+  if(o.bytes&&shown!=="pdf"&&!binder){try{await doc.attach(o.bytes,d.name,{mimeType:o.type||"application/octet-stream",description:`Original of W/P ${ref}`,creationDate:new Date(d.addedAt||Date.now()),modificationDate:new Date()})}catch{}}
+  if(shown==="pdf-converted"){w.space(6);w.text("The pages that follow are Microsoft 365's PDF rendering of the original Office file.",{size:8,color:WPC.muted})}
+  return{first,attach:o.bytes&&shown!=="pdf"?{bytes:o.bytes,type:o.type,name:d.name,ref}:null}}
+function wpFooters(doc,F,label){const ps=doc.getPages();ps.forEach((p,i)=>{const{width}=p.getSize();const t=wpTxt(`${label}  |  Page ${i+1} of ${ps.length}  |  Prepared with Power Tax ${new Date().toLocaleDateString()}`);p.drawText(t,{x:width/2-F.f.widthOfTextAtSize(t,7)/2,y:18,size:7,font:F.f,color:wpRgb(WPC.muted)})})}
+const wpSig=(r,d)=>JSON.stringify([wpRef(r,d),wpSecOf(r,d),(r.review||[]).filter(e=>e.docId===d.id).map(e=>[e.key,e.value,e.status])]);
+async function wpDocPdf(r,d){if(!window.PDFLib)throw new Error("The PDF tools didn't load. Check your connection and reload.");const doc=await PDFLib.PDFDocument.create();const F=await wpFonts(doc);
+  doc.setTitle(`W/P ${wpRef(r,d)} ${d.name}`);doc.setAuthor(S.firm?.name||"Power Tax");doc.setSubject(`${clientOf(r).name} ${FORMS[r.form].name} ${r.year}`);
+  await wpDocInto(doc,F,r,d);wpFooters(doc,F,`W/P ${wpRef(r,d)}`);return doc.save()}
+const wpFile=(r,d)=>`WP_${wpRef(r,d)}_${(d.name||"document").replace(/\.[a-z0-9]+$/i,"").replace(/[^\w.-]+/g,"_").slice(0,60)}.pdf`;
+// make (or refresh) a document's PDF copy and keep it in Power Tax storage
+async function wpMakeCopy(r,d){const bytes=await wpDocPdf(r,d);const sig=wpSig(r,d);UI.wpBlobs=UI.wpBlobs||{};UI.wpBlobs[d.id]=bytes;const prev=d.wp;
+  d.wp={at:Date.now(),ref:wpRef(r,d),sig,size:bytes.length};
+  if(assets&&bytes.length<=15*1024*1024){try{const up=await assets.upload(new File([bytes],wpFile(r,d),{type:"application/pdf"}));d.wp.assetId=up.id;d.wp.url=up.url;if(prev?.assetId&&prev.assetId!==up.id)assets.delete?.(prev.assetId).catch?.(()=>{})}catch(e){d.wp.note="Kept for this session only: "+(e.message||e.code)}}
+  return bytes}
+async function wpCopyBytes(r,d){if(wpCopyState(r,d)==="ok"&&d.wp.sig===wpSig(r,d)){if(UI.wpBlobs?.[d.id])return UI.wpBlobs[d.id];if(d.wp.url){try{const res=await fetch(d.wp.url);if(res.ok)return new Uint8Array(await res.arrayBuffer())}catch{}}}return wpMakeCopy(r,d)}
+// copies are refreshed in the background after reading and approving
+let wpQ=Promise.resolve();function wpQueue(r,ids){if(!window.PDFLib)return;ids=[...new Set(ids)].filter(Boolean);if(!ids.length)return;
+  wpQ=wpQ.then(async()=>{let made=0;for(const id of ids){const d=wpDocOf(r,id);if(!d||d.pendingAI||wpCopyState(r,d)==="ok"&&d.wp.sig===wpSig(r,d))continue;try{await wpMakeCopy(r,d);made++}catch{}}if(made){put("returns",r.id,r,{silent:true});if(UI.tab==="docs"&&cur()===r)render()}}).catch(()=>{})}
+// ---------- the binder ----------
+async function wpBinder(r){if(!window.PDFLib)throw new Error("The PDF tools didn't load. Check your connection and reload.");wpRefs(r);const c=clientOf(r);const doc=await PDFLib.PDFDocument.create();const F=await wpFonts(doc);
+  doc.setTitle(`Workpapers - ${c.name} ${FORMS[r.form].name} ${r.year}`);doc.setAuthor(S.firm?.name||"Power Tax");
+  const docs=[...(r.docs||[])].sort((a,b)=>a.wpRef.localeCompare(b.wpRef,undefined,{numeric:true}));
+  // cover
+  const cover=doc.addPage([612,792]);cover.drawRectangle({x:0,y:0,width:612,height:792,color:wpRgb(WPC.navy)});cover.drawRectangle({x:0,y:300,width:612,height:6,color:wpRgb(WPC.amber)});
+  const big=(t,y,s,f=F.b)=>cover.drawText(wpTxt(t),{x:56,y,size:s,font:f,color:PDFLib.rgb(1,1,1)});
+  big("WORKING PAPERS",640,14);big(c.name||"Client",600,28);big(`${FORMS[r.form].name} - ${FORMS[r.form].d}`,572,12,F.f);big(`Tax year ${r.year}`,552,12,F.f);
+  const pp=S.preparers?.[r.preparer]?.name,rv=S.preparers?.[r.reviewer]?.name;
+  [[S.firm?.name||"",250],[`Preparer: ${pp||"-"}    Reviewer: ${rv||"-"}`,226],[`Status: ${stat(r)}    Prepared ${new Date().toLocaleString()} by ${mePrep()?.name||accountLabel()}`,206],[`${docs.length} documents  -  ${(r.review||[]).filter(e=>e.status==="approved").length} approved entries  -  ${(r.review||[]).filter(e=>e.status==="pending").length} still to review`,186]].forEach(([t,y])=>big(t,y,10,F.f));
+  // documents first (their pages must exist before the lead sheets can link to them); leads and index are inserted in front
+  const starts={};for(const d of docs){const x=await wpDocInto(doc,F,r,d,{binder:true});starts[d.id]=x.first;if(x.attach){try{await doc.attach(x.attach.bytes,`${x.attach.ref} ${x.attach.name}`,{mimeType:x.attach.type||"application/octet-stream",description:`Original of W/P ${x.attach.ref}`})}catch{}}}
+  const docPages=doc.getPageCount()-1;
+  // lead sheets, built in a scratch document position then moved to the front
+  const leadDoc=doc;const before=doc.getPageCount();const lead=wpWriter(doc,F,{left:"LEAD SHEETS",right:`${c.name} - ${FORMS[r.form].name} ${r.year}`});const leadStarts=[];
+  const cc=(()=>{try{return compute(r)}catch{return null}})();
+  if(cc?.L?.length){lead.newPage();leadStarts.push(["Return summary (computed)",lead.page]);lead.text("Return summary - computed lines",{size:13,font:F.b,color:WPC.navy});lead.space(4);
+    cc.L.forEach(([ln,l,v,b])=>lead.row([{x:40,w:50,text:String(ln),color:WPC.muted},{x:92,w:380,text:l,font:b?F.b:F.f},{x:476,w:96,text:/apportion|ratio/i.test(l)?String(v)+"%":fmt(v),align:"r",font:F.m}],{size:8.5}))}
+  const data=r.data||{};const L=r.review||[];let leadN=0;
+  for(const s of sections(r)){const rows=s.f.map(f=>({key:f[0],label:f[1],type:f[2]})).filter(f=>!["owners","deps","area"].includes(f.type)&&((data[f.key]!==undefined&&data[f.key]!==""&&!(f.type==="yn"&&!L.some(e=>e.key===f.key)))||L.some(e=>e.key===f.key&&e.status!=="rejected")));if(!rows.length)continue;
+    leadN++;lead.newPage();leadStarts.push([`Lead ${leadN} - ${s.t}`,lead.page]);lead.text(`Lead ${leadN} - ${s.t}`,{size:13,font:F.b,color:WPC.navy});if(s.ref)lead.text(s.ref,{size:9,color:WPC.muted});lead.space(4);
+    lead.row([{x:40,w:170,text:"Entry",font:F.b},{x:212,w:80,text:"On the return",font:F.b,align:"r"},{x:298,w:190,text:"Source documents (link)",font:F.b},{x:492,w:80,text:"Check",font:F.b}],{fill:[.93,.95,.98]});
+    for(const f of rows){const money=f.type==="money";const v=data[f.key];const src=L.filter(e=>e.key===f.key&&e.status!=="rejected");const ap=src.filter(e=>e.status==="approved");
+      const tot=ap.length?(money?ap.reduce((a,e)=>a+n(e.value),0):ap[ap.length-1].value):undefined;
+      const chk=!ap.length?(src.length?["To review",WPC.warn]:["No source document",WPC.muted]):same(v,tot,money)?["Agrees to source",WPC.good]:money?[`Differs by ${fmt(n(v)-n(tot))}`,WPC.bad]:["Differs from source",WPC.bad];
+      const first=src[0];const d0=first&&wpDocOf(r,first.docId);
+      lead.row([{x:40,w:170,text:f.label},{x:212,w:80,text:wpShow(r,f.key,v)||"-",align:"r",font:F.m},{x:298,w:190,text:src.map(e=>{const d=wpDocOf(r,e.docId);return`${d?wpRef(r,d):"?"} ${e.box||""} ${wpShow(r,e.key,e.value)}${e.status==="pending"?" (to review)":""}`}).join("\n")||"-",color:src.length?WPC.navy:WPC.muted,goto:d0&&starts[d0.id]?starts[d0.id].ref:null},{x:492,w:80,text:chk[0],color:chk[1]}],{size:8.5})}}
+  // move the lead pages in front of the documents (after the cover)
+  const leadPages=doc.getPages().slice(before);for(let i=leadPages.length-1;i>=0;i--){doc.removePage(before+i)}leadPages.forEach((p,i)=>doc.insertPage(1+i,p));
+  // index
+  const idxRows=[["Lead sheets",null,true],...leadStarts.map(([t,p])=>[t,p]),["Documents",null,true],...docs.map(d=>[`${d.wpRef}  ${d.name}${d.ai?.docType?"  ("+d.ai.docType+")":""}`,starts[d.id]])];
+  const per=38;const nIdx=Math.max(1,Math.ceil(idxRows.length/per));const idxPages=[];for(let i=0;i<nIdx;i++)idxPages.push(doc.insertPage(1+i,[612,792]));
+  const pageNo=p=>doc.getPages().indexOf(p)+1;
+  idxRows.forEach((row,i)=>{const p=idxPages[Math.floor(i/per)];const k=i%per;if(k===0){p.drawRectangle({x:0,y:746,width:612,height:46,color:wpRgb(WPC.navy)});p.drawText("INDEX",{x:40,y:762,size:12,font:F.b,color:PDFLib.rgb(1,1,1)})}
+    const y=720-k*17.5;const[t,pg,h]=row;if(h){p.drawText(wpTxt(t),{x:40,y,size:11,font:F.b,color:wpRgb(WPC.navy)});return}
+    const tt=wpTxt(t).slice(0,92);p.drawText(tt,{x:52,y,size:9.5,font:F.f,color:wpRgb(WPC.ink)});const pn=String(pageNo(pg));p.drawText(pn,{x:572-F.f.widthOfTextAtSize(pn,9.5),y,size:9.5,font:F.f,color:wpRgb(WPC.navy)});wpAnnot(doc,p,[48,y-4,574,y+11],wpGoto(doc,pg.ref))});
+  wpFooters(doc,F,`${c.name} ${r.year} workpapers`);const bytes=await doc.save();return{bytes,pages:doc.getPageCount(),docs:docs.length}}
+
+// ---------- deep links from the PDFs: ?ptret=<return>&ptfield=<field> ----------
+const _render31=render;render=function(){_render31();try{if(UI.wpDeep===undefined){const q=new URLSearchParams(location.search);UI.wpDeep=q.get("ptret")?{ret:q.get("ptret"),field:q.get("ptfield")}:null}
+  if(UI.wpDeep&&S.returns?.[UI.wpDeep.ret]&&termsAccepted?.()!==false){const x=UI.wpDeep;UI.wpDeep=null;try{history.replaceState(null,"",location.pathname)}catch{}openRet(x.ret);if(x.field)setTimeout(()=>wpGo(x.field),200)}}catch{}};
+
+// ---------- events ----------
+document.addEventListener("click",async e=>{const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act,v=el.dataset.v;const r=cur();if(!r)return;
+  const need=()=>{if(!canEditRet(r)){toast("This return is read only for you.",true);return false}return true};
+  if(a==="wpgo"){e.preventDefault();wpGo(v);return}
+  if(a==="wpdoc"){e.preventDefault();const d=wpDocOf(r,v);if(d)wpDocModal(r,d);return}
+  if(a==="rvfilter"){UI.wp.filter=v;render();return}
+  if(a==="rvok"||a==="rvreplace"){if(!need())return;const x=rvApprove(r,[v],{replace:a==="rvreplace"});if(x.held)toast("Not approved: a different amount was typed by hand. Use Replace to use the document's amount.",true);render();return}
+  if(a==="rvno"){if(!need())return;rvReject(r,[v]);render();return}
+  if(a==="rvundo"){if(!need())return;rvUndo(r,v);render();return}
+  if(["rvdocok","rvall","rvselok"].includes(a)){if(!need())return;const ids=rvList(r).filter(x=>x.status==="pending"&&(a==="rvall"||a==="rvdocok"&&x.docId===v||a==="rvselok"&&UI.wp.sel.has(x.id))).map(x=>x.id);
+    const x=rvApprove(r,ids);UI.wp.sel.clear();toast(`${x.ok} approved${x.held?` – ${x.held} held because a different amount was typed by hand (use Replace on each)`:""}.`,!!x.held&&!x.ok);render();return}
+  if(a==="rvdocno"||a==="rvselno"){if(!need())return;const ids=rvList(r).filter(x=>x.status==="pending"&&(a==="rvdocno"?x.docId===v:UI.wp.sel.has(x.id))).map(x=>x.id);const k=rvReject(r,ids);UI.wp.sel.clear();toast(`${k} rejected.`);render();return}
+  if(a==="wpcopy"){const d=wpDocOf(r,v);if(!d)return;el.disabled=true;try{const b=await wpCopyBytes(r,d);put("returns",r.id,r,{silent:true});await save(wpFile(r,d),b,"application/pdf");audit("Downloaded",`${clientOf(r).name} ${r.year}: PDF copy ${wpRef(r,d)}`)}catch(err){toast("Couldn't make the PDF copy: "+(err.message||err),true)}finally{el.disabled=false;if($("#overlay .box"))wpDocModal(r,d);else render()}return}
+  if(a==="wpcopies"){const list=(r.docs||[]).filter(d=>wpCopyState(r,d)!=="ok");let k=0,bad=0;for(const d of list){UI.wp.busy=`Making PDF copies: ${k+1} of ${list.length} – ${d.name}`;render();try{await wpMakeCopy(r,d);k++}catch{bad++}}
+    UI.wp.busy="";put("returns",r.id,r,{now:true});toast(`${k} PDF cop${k===1?"y":"ies"} made${bad?`, ${bad} couldn't be made`:""}.`,!!bad&&!k);render();return}
+  if(a==="wpbinder"){UI.wp.busy="Building the workpaper binder…";render();try{const b=await wpBinder(r);const name=`${(clientOf(r).name||"client").replace(/[^\w]+/g,"_")}_${r.year}_${r.form}_workpapers.pdf`;
+      r.wpBinder={at:Date.now(),by:mePrep()?.name||accountLabel(),pages:b.pages,docs:b.docs,name};UI.wpBinderBytes=b.bytes;
+      if(assets&&b.bytes.length<=15*1024*1024){try{const up=await assets.upload(new File([b.bytes],name,{type:"application/pdf"}));r.wpBinder.assetId=up.id;r.wpBinder.url=up.url}catch{}}
+      put("returns",r.id,r,{now:true});audit("Workpapers built",`${clientOf(r).name} ${r.form} ${r.year}: ${b.pages} pages`);UI.wp.busy="";render();await save(name,b.bytes,"application/pdf")}
+    catch(err){UI.wp.busy="";render();toast("Couldn't build the binder: "+(err.message||err),true)}return}
+  if(a==="wpbdl"){const b=r.wpBinder;let bytes=UI.wpBinderBytes;if(!bytes&&b?.url){try{const res=await fetch(b.url);if(res.ok)bytes=new Uint8Array(await res.arrayBuffer())}catch{}}if(!bytes){toast("Build the binder again to download it.",true);return}await save(b.name||"workpapers.pdf",bytes,"application/pdf");return}});
+document.addEventListener("change",async e=>{const el=e.target;const r=cur();if(!r)return;
+  if(el.dataset?.rvsel){el.checked?UI.wp.sel.add(el.dataset.rvsel):UI.wp.sel.delete(el.dataset.rvsel);render();return}
+  if(el.dataset?.wpmove){const d=wpDocOf(r,el.dataset.wpmove);if(!d)return;const to=el.value;el.disabled=true;try{await wpMove(r,d,to);toast(`${d.name} moved to ${to} (now W/P ${wpRef(r,d)}).`);wpQueue(r,[d.id])}catch(err){toast(err.code?mcpErr(err):(err.message||String(err)),true)}render()}});
 </script>
 
 </body></html>
