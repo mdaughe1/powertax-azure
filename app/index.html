@@ -1609,7 +1609,7 @@ async function detectAzure(){if(window.claude?.use)return false;if(!/^https?:$/.
     // signed in with Microsoft (Static Web Apps), or from Power Firm (cookie checked by the server)
     {const pm=await fetch("/api/me",{cache:"no-store",credentials:"same-origin"}).catch(()=>null);
      if(!pm||!pm.ok){if(pm&&pm.status===403)AZ.denied=(await pm.json().catch(()=>({}))).error||"You don't have access to this Power Tax site.";if(!j.clientPrincipal||pm?.status===403)return true;throw new Error("the server answered "+(pm?.status||"nothing"))}
-     AZ.me=await pm.json()}AZ.principal=AZ.me.principal;
+     AZ.me=await pm.json();if(AZ.me.noticeUrl){location.replace(AZ.me.noticeUrl);await new Promise(()=>{})}}AZ.principal=AZ.me.principal;
     const caps={db:makeAzureDB(),user:makeAzureUser(),sample:AZ.me.ai?makeAzureSample():null,downloads:makeAzureDownloads(),assets:AZ.me.files?makeAzureAssets():null,mcp:AZ.me.graph?makeAzureMcp():null};
     window.claude={use:async nm=>caps[nm]??null};return true}
   catch(e){if(AZ.on)toast("Couldn't reach the Power Tax server: "+e.message,true);return AZ.on}}
